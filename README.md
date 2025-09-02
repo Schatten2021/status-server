@@ -28,6 +28,9 @@ These are required to actually ensure that notifications reach their targets.
 An Element is a single "unit" of status. 
 Each element is either online or offline and has a set of additional attributes that can be set by [Components](#component)
 
+Note: `miners` are only able to expose routes that are part of their specific subroute (e.g. `/miner` for the Dataminer builtin).
+**This means that to ping the dataminer one must request `/miner/ping?id={id}`**
+
 # Configuration
 
 The program accepts a set of command-line arguments for very basic configuration (see `status-server --help` for reference).
