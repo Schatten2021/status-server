@@ -43,12 +43,34 @@ pub struct ConfigUser {
     #[serde(default)]
     roles: HashSet<String>,
     #[serde(default)]
+    #[serde(with="data_map_serialization")]
     attributes: HashMap<String, ByteCode>,
 }
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Role {
     #[serde(default)]
+    #[serde(with="data_map_serialization")]
     attributes: HashMap<String, ByteCode>,
+}
+mod data_map_serialization {
+    use std::collections::HashMap;
+    use bytecode::ByteCode;
+
+    pub fn serialize<S: serde::Serializer>(this: &HashMap<String, ByteCode>, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut seq = serializer.serialize_map(Some(this.len()))?;
+        for (k, v) in this {
+            seq.serialize_entry(k, &bytecode::direct::SerializationWrapper(v))?;
+        }
+        seq.end()
+    }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<HashMap<String, ByteCode>, D::Error> {
+        use serde::Deserialize;
+        Ok(HashMap::<String, bytecode::direct::DeserializationWrapper>::deserialize(deserializer)?
+            .into_iter()
+            .map(|(k, bytecode::direct::DeserializationWrapper(inner))| (k, inner))
+            .collect())
+    }
 }
 fn day() -> chrono::Duration { chrono::Duration::days(1) }
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]

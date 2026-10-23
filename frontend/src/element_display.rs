@@ -43,14 +43,16 @@ fn render_attr_value(value: &AttributeValue) -> String {
     match value {
         AttributeValue::Marker => String::new(),
         AttributeValue::Custom(inner) => inner.to_string(),
-        AttributeValue::Timestamp(dt) => dt.format("%d.%m.%Y %H:%M:%S%.3f").to_string(),
+        AttributeValue::Timestamp(dt) => <chrono::DateTime<chrono::Local>>::from(*dt)
+            .format("%d.%m.%Y %H:%M:%S%.3f").to_string(),
         AttributeValue::Percentage(val) => format!("{:.2}%", val * 100.0),
         AttributeValue::History(history) => {
             use std::fmt::Write;
             let mut res = String::new();
             for (timestamp, value) in history {
                 writeln!(res, "{}: {},",
-                         timestamp.format("%d.%m.%Y %H:%M:%S%.3f"),
+                         <chrono::DateTime<chrono::Local>>::from(*timestamp)
+                             .format("%d.%m.%Y %H:%M:%S%.3f").to_string(),
                          render_attr_value(value)
                 ).expect("unable to build history string");
             }

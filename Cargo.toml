@@ -71,11 +71,11 @@ tracing = "0.1"
 axum = "0.8"
 tokio = { version = "1.53", features = ["signal"] }
 serde = { version = "1", features = ["derive"] }
-parking_lot = "0.12"
+parking_lot = "0.13"
 chrono = "0.4"
 toml = "1.1"
 server = { path = "server" }
 async-trait = "0.1"
-bytecode = { version = "0.3", registry = "kellnr" }
+bytecode = { version = "0.4", registry = "kellnr", features = ["serde"] }
 thiserror = "2"
 argon2 = "0.6"
