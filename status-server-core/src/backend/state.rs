@@ -5,14 +5,14 @@ use std::sync::Arc;
 use parking_lot::RwLock;
 use untyped::TypeMap;
 use crate::config::Config;
-use crate::traits::RequestHandler;
 use super::component_wrapper as wrapper;
+use crate::errors::InitializationError;
 
 pub(crate) struct State {
     elements: RwLock<HashMap<Box<str>, Arc<crate::Element>>>,
     components: RwLock<TypeMap<RwLock<wrapper::ComponentInfo>, (), wrapper::UntypedComponent>>,
-    notification_provider: RwLock<Vec<(Arc<dyn crate::traits::NotificationProvider>, TypeId)>>,
-    request_handles: RwLock<Vec<(Arc<dyn crate::traits::RequestHandler>, TypeId)>>,
+    notification_provider: RwLock<Vec<(Arc<dyn crate::NotificationProvider>, TypeId)>>,
+    request_handles: RwLock<Vec<(Arc<dyn crate::RequestHandler>, TypeId)>>,
 
     config_path: RwLock<PathBuf>,
     config: RwLock<Config>,
@@ -61,7 +61,7 @@ impl State {
         };
         Arc::new(this)
     }
-    pub fn try_get_config<C: crate::traits::Component>(&self) -> Result<C::Config, toml::de::Error> {
+    pub fn try_get_config<C: crate::Component>(&self) -> Result<C::Config, toml::de::Error> {
         use serde::Deserialize;
         let lock = self.config.read();
         let Some(config) = lock.configs.get(C::ID) else {
@@ -70,16 +70,16 @@ impl State {
         };
         C::Config::deserialize(config.clone())
     }
-    pub fn get_config<C: crate::traits::Component>(&self) -> C::Config {
+    pub fn get_config<C: crate::Component>(&self) -> C::Config {
         self.try_get_config::<C>().unwrap_or_else(|e| {
             error!("error deserializing config: {e}");
             C::Config::default()
         })
     }
-    pub fn has_config<C: crate::traits::Component>(&self) -> bool {
+    pub fn has_config<C: crate::Component>(&self) -> bool {
         self.config.read().configs.contains_key(C::ID)
     }
-    pub fn add_component<C: crate::traits::Component>(self: &Arc<Self>) -> Result<(), InitializationError<C>> {
+    pub fn add_component<C: crate::Component>(self: &Arc<Self>) -> Result<(), InitializationError<C>> {
         if self.config.read().global.ignored.components.contains(C::ID) {
             return Err(InitializationError::Ignored);
         }
@@ -90,7 +90,8 @@ impl State {
         let _guard = self.tokio_handle.enter();
         let component = C::new(config, crate::Handle::new::<C>(self))
             .map_err(InitializationError::ConfigError)?;
-        let component = Arc::new(RwLock::new(component));
+        // NOTE: Type-Info here to ensure that the type is consistent.
+        let component: wrapper::Inner<C> = Arc::new(RwLock::new(component));
 
         let info = RwLock::new(wrapper::ComponentInfo::new::<C>());
         lock.insert(component.clone(), info);
@@ -98,10 +99,10 @@ impl State {
         component.write().init(crate::InitHandle::new::<C>(Arc::downgrade(self)))
             .map_err(InitializationError::InitError)
     }
-    pub fn get_component<C: crate::traits::Component>(&self) -> Option<Arc<RwLock<C>>> {
+    pub fn get_component<C: crate::Component>(&self) -> Option<Arc<RwLock<C>>> {
         self.components.read().get::<wrapper::Inner<C>>().cloned()
     }
-    pub fn register_dependency<D: crate::traits::Component>(self: &Arc<Self>, by: TypeId) -> Result<(), InitializationError<D>> {
+    pub fn register_dependency<D: crate::Component>(self: &Arc<Self>, by: TypeId) -> Result<(), InitializationError<D>> {
         self.add_component::<D>()?;
         let lock = self.components.read();
         let Some(component) = lock.additional_data::<wrapper::Inner<D>>() else {
@@ -111,11 +112,11 @@ impl State {
         Ok(())
     }
     pub fn register_notification_provider<P>(&self, provider: P, component: TypeId)
-    where P: crate::traits::NotificationProvider {
+    where P: crate::NotificationProvider {
         self.notification_provider.write().push((Arc::new(provider), component));
     }
     pub fn register_request_handler<H>(&self, handler: H, component: TypeId)
-    where H: crate::traits::RequestHandler {
+    where H: crate::RequestHandler {
         self.request_handles.write().push((Arc::new(handler), component))
     }
     pub fn reload_config(&self) {
@@ -129,13 +130,6 @@ impl State {
         }
     }
 }
-
-pub enum InitializationError<C: crate::traits::Component> {
-    ConfigError(C::ConfigError),
-    InitError(C::InitializationError),
-    Ignored,
-}
-
 impl State {
     fn remove_ignored_components(&self) {
         let ids_to_remove = self.config.read().global.ignored.components.clone();
@@ -172,7 +166,7 @@ impl State {
             });
         }
     }
-    pub fn get_handler(&self, request: &axum::extract::Request) -> Option<Arc<dyn RequestHandler>> {
+    pub fn get_handler(&self, request: &axum::extract::Request) -> Option<Arc<dyn crate::RequestHandler>> {
         self.request_handles.read().iter()
             .map(|(h, _)| h)
             .find(|handler| handler.handles(request))
@@ -198,12 +192,12 @@ impl State {
         let value = Arc::new(value);
         let old = attribute.set_value(value.clone());
         if matches!(&old, Some(val) if val == &value) { return old; }
-        let notification = crate::notification::Notification {
+        let notification = crate::Notification {
             element_id: Arc::from(element_id),
             attribute_id: Arc::from(attribute_id),
             change: match old.clone() {
-                Some(old) => crate::notification::Change::Change(old, value),
-                None => crate::notification::Change::New(value),
+                Some(old) => crate::Change::Change(old, value),
+                None => crate::Change::New(value),
             },
         };
         self.send_notification(notification);
@@ -217,7 +211,7 @@ impl State {
             self.send_notification(crate::Notification {
                 element_id: Arc::from(element_id),
                 attribute_id: Arc::from(attribute_id),
-                change: crate::notification::Change::Delete(val),
+                change: crate::Change::Delete(val),
             })
         }
         old_val

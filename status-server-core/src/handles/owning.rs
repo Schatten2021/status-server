@@ -3,7 +3,8 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 use axum::extract::Request;
-use crate::backend::state::{InitializationError, State};
+use crate::backend::state::State;
+use crate::InitializationError;
 use crate::{Component, Element};
 
 #[derive(Clone)]

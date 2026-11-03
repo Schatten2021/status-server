@@ -1,82 +1,55 @@
-use std::any::TypeId;
+use crate::backend::state::State;
+use crate::{Component, Element};
 use std::collections::HashMap;
 use std::sync::{Arc, Weak};
-use crate::backend::state::{InitializationError, State};
-use crate::{Component, Element};
 
 pub struct Handle {
     backend: Weak<State>,
-    type_id: TypeId,
+}
+macro_rules! function_impl {
+    (
+        fn $try_name:ident |$func:ident $(<$($generic_name:ident: $generic_constraint:path),*>)?(&$self:ident $(, $arg_name:ident: $arg_ty:ty)*) -> $ret_ty:ty $content:block
+    ) => {
+        pub fn $try_name$(<$($generic_name: $generic_constraint),*>)?(&$self $(, $arg_name: $arg_ty)*) -> Result<$ret_ty, $crate::ServerNotPresent> $content
+        pub fn $func$(<$($generic_name: $generic_constraint),*>)?(&$self $(, $arg_name: $arg_ty)*) -> $ret_ty {
+            $self.$try_name($($arg_name),*).expect("Server already dropped")
+        }
+    };
 }
 impl Handle {
     pub(crate) fn new<C: Component>(backend: &Arc<State>) -> Self {
         Self {
             backend: Arc::downgrade(backend),
-            type_id: TypeId::of::<C>(),
         }
     }
-    fn backend(&self) -> Result<Arc<State>, ServerNotPresent> {
-        self.backend.upgrade().ok_or(ServerNotPresent)
+    fn backend(&self) -> Result<Arc<State>, crate::ServerNotPresent> {
+        self.backend.upgrade().ok_or(crate::ServerNotPresent)
     }
-    pub fn try_add_dependency<C: Component>(&self) -> Result<Result<(), InitializationError<C>>, ServerNotPresent> {
-        Ok(self.backend()?.register_dependency(self.type_id))
-    }
-    pub fn add_dependency<C: Component>(&self) -> Result<(), InitializationError<C>> {
-        self.try_add_dependency::<C>().expect("Server already dropped!")
-    }
-    pub fn try_get_component<C: Component>(&self) -> Result<Option<parking_lot::ArcRwLockReadGuard<parking_lot::RawRwLock, C>>, ServerNotPresent> {
+    function_impl!(fn get_component | try_get_component<C: crate::Component>(&self) -> Option<parking_lot::ArcRwLockReadGuard<parking_lot::RawRwLock, C>> {
         Ok(self.backend()?.get_component::<C>()
             .map(|comp| comp.read_arc()))
-    }
-    pub fn get_component<C: Component>(&self) -> Option<parking_lot::ArcRwLockReadGuard<parking_lot::RawRwLock, C>> {
-        self.try_get_component().expect("Server already dropped!")
-    }
-    pub fn try_get_component_mut<C: Component>(&self) -> Result<Option<parking_lot::ArcRwLockWriteGuard<parking_lot::RawRwLock, C>>, ServerNotPresent> {
+    });
+    function_impl!(fn get_component_mut | try_get_component_mut<C: crate::Component>(&self) -> Option<parking_lot::ArcRwLockWriteGuard<parking_lot::RawRwLock, C>> {
         Ok(self.backend()?.get_component::<C>()
             .map(|comp| comp.write_arc()))
-    }
-    pub fn get_component_mut<C: Component>(&self) -> Option<parking_lot::ArcRwLockWriteGuard<parking_lot::RawRwLock, C>> {
-        self.try_get_component_mut().expect("Server already dropped!")
-    }
-    pub fn try_get_element(&self, element: &str) -> Result<Option<Arc<Element>>, ServerNotPresent> {
+    });
+    function_impl!(fn get_element | try_get_element(&self, element: &str) -> Option<Arc<crate::Element>> {
         Ok(self.backend()?.get_element(element))
-    }
-    pub fn get_element(&self, element: &str) -> Option<Arc<Element>> {
-        self.try_get_element(element).expect("Server already dropped!")
-    }
-    pub fn try_get_or_insert_element(&self, element: &str) -> Result<Arc<Element>, ServerNotPresent> {
+    });
+    function_impl!(fn get_or_insert_element | try_get_or_insert_element(&self, element: &str) -> Arc<Element> {
         Ok(self.backend()?.add_element(element))
-    }
-    pub fn get_or_insert_element(&self, element: &str) -> Arc<Element> {
-        self.try_get_or_insert_element(element).expect("Server already dropped!")
-    }
-    pub fn try_all_elements(&self) -> Result<HashMap<Box<str>, Arc<Element>>, ServerNotPresent> {
+    });
+    function_impl!(fn all_elements | try_all_elements(&self) -> HashMap<Box<str>, Arc<Element>> {
         Ok(self.backend()?.all_elements())
-    }
-    pub fn all_elements(&self) -> HashMap<Box<str>, Arc<Element>> {
-        self.try_all_elements().expect("Server already dropped!")
-    }
-    pub fn try_reload_config(&self) -> Result<(), ServerNotPresent> {
+    });
+    function_impl!(fn reload_config | try_reload_config(&self) -> () {
         self.backend()?.reload_config();
         Ok(())
-    }
-    pub fn reload_config(&self) {
-        self.try_reload_config().expect("Server already dropped!");
-    }
-    pub fn try_set_attribute(&self, element: &str, attribute: &str, value: crate::AttributeValue) -> Result<Option<Arc<crate::AttributeValue>>, ServerNotPresent> {
+    });
+    function_impl!(fn set_attribute | try_set_attribute(&self, element: &str, attribute: &str, value: crate::AttributeValue) -> Option<Arc<crate::AttributeValue>> {
         Ok(self.backend()?.set_attribute(element, attribute, value))
-    }
-    pub fn set_attribute(&self, element: &str, attribute: &str, value: crate::AttributeValue) -> Option<Arc<crate::AttributeValue>> {
-        self.try_set_attribute(element, attribute, value).expect("Server already dropped!")
-    }
-    pub fn try_delete_attribute(&self, element_id: &str, attribute: &str, recursive: bool) -> Result<Option<Arc<crate::AttributeValue>>, ServerNotPresent> {
+    });
+    function_impl!(fn delete_attribute | try_delete_attribute(&self, element_id: &str, attribute: &str, recursive: bool) -> Option<Arc<crate::AttributeValue>> {
         Ok(self.backend()?.delete_attribute(element_id, attribute, recursive))
-    }
-    pub fn delete_attribute(&self, element_id: &str, attribute: &str, recursive: bool) -> Option<Arc<crate::AttributeValue>> {
-        self.try_delete_attribute(element_id, attribute, recursive).expect("Server already dropped!")
-    }
+    });
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Default, thiserror::Error)]
-/// Error returned when the server was already dropped.
-#[error("The server was already dropped before this component tried to access it.")]
-pub struct ServerNotPresent;

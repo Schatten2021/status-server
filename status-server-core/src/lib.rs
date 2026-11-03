@@ -31,24 +31,26 @@ pub mod handles;
 mod backend;
 pub mod traits;
 pub mod element;
-pub mod config;
+mod config;
 pub mod notification;
+pub mod errors;
 
-pub use traits::{
-    component::Component,
-    notification_provider::NotificationProvider,
-};
+// reexport at the crate root for more convenient access
+pub use prelude::*;
 
 #[macro_use]
 extern crate tracing;
 
-pub use element::{
-    Attribute,
-    Element,
-};
-pub type AttributeValue = bytecode::ByteCode;
-pub type Notification = notification::Notification;
-pub type Handle = handles::Handle;
-pub type InitHandle = handles::InitHandle;
-pub type Server = handles::Server;
-pub type Config = config::Config;
+pub mod prelude {
+    //! Module containing everything you might want to use.
+    //!
+    //! This module is also exported at the crate root, but since you might want to import the
+    //! other modules, they are here as well for your convenience.
+    pub use crate::handles::{Server, Handle, InitHandle};
+    pub use crate::notification::{Notification, Change};
+    pub use crate::traits::{RequestHandler, Component, NotificationProvider};
+    pub use crate::element::{Element, Attribute};
+    pub use crate::errors::{InitializationError, ServerNotPresent};
+    pub use bytecode::ByteCode as AttributeValue;
+}
+

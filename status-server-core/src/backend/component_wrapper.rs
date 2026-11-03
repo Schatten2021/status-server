@@ -7,7 +7,7 @@ use untyped::Container;
 
 #[expect(type_alias_bounds, reason="this makes it clearer when reading the code what this is for.\
 The bound is information for the programmer, not the compiler in this case.")]
-pub type Inner<Comp: crate::traits::Component> = Arc<RwLock<Comp>>;
+pub type Inner<Comp: crate::Component> = Arc<RwLock<Comp>>;
 
 /// # SAFETY
 /// The type `Comp` MUST be the same as the one stored in the [`Container`].
@@ -41,10 +41,10 @@ pub(crate) struct ComponentInfo {
     pub id: &'static str,
 }
 impl ComponentInfo {
-    pub fn new<C: crate::traits::Component>() -> Self {
+    pub fn new<C: crate::Component>() -> Self {
         Self {
             required_by: HashSet::new(),
-            type_id: TypeId::of::<C>(),
+            type_id: TypeId::of::<Inner<C>>(),
             id: C::ID,
         }
     }

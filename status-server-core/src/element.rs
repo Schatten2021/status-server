@@ -52,10 +52,10 @@ pub struct Attribute {
     sub_attributes: RwLock<HashMap<Box<str>, Arc<Attribute>>>,
 }
 impl Attribute {
-    pub fn value(&self) -> Option<Arc<crate::AttributeValue>> {
+    pub fn value(&self) -> Option<Arc<AttributeValue>> {
         self.value.read().clone()
     }
-    pub(crate) fn set_value(&self, new: Arc<crate::AttributeValue>) -> Option<Arc<crate::AttributeValue>> {
+    pub(crate) fn set_value(&self, new: Arc<AttributeValue>) -> Option<Arc<AttributeValue>> {
         let mut new = Some(new);
         core::mem::swap(&mut new, &mut *self.value.write());
         new
