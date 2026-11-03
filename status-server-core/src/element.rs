@@ -1,8 +1,10 @@
+//! Contains the definitions for [`Element`]s and [`Attribute`]s.
 use parking_lot::RwLock;
 use std::collections::HashMap;
 use std::sync::Arc;
 use crate::AttributeValue;
 
+/// A single Element that the status-server checks.
 pub struct Element {
     attributes: RwLock<HashMap<Box<str>, RwLock<Arc<Attribute>>>>,
 }
@@ -12,6 +14,9 @@ impl Element {
             attributes: RwLock::new(HashMap::new()),
         })
     }
+    /// returns the attribute with the given id.
+    #[must_use]
+    #[expect(clippy::missing_panics_doc, reason="this does not actually panic. `.split` returns an iterator with at least 1 item.")]
     pub fn get(&self, attribute: &str) -> Option<Arc<Attribute>> {
         let mut iter = attribute.split('.');
         let id = iter.next().unwrap();
@@ -19,6 +24,9 @@ impl Element {
         let attr = attributes.get(id)?;
         attr.read().get_attribute_no_create(iter)
     }
+    /// Returns a reference to an attribute or inserts (without a value) it if it doesn't exist already.
+    #[must_use]
+    #[expect(clippy::missing_panics_doc, reason="this does not actually panic. `.split` returns an iterator with at least 1 item.")]
     pub fn get_or_insert(&self, attribute: &str) -> Arc<Attribute> {
         let mut iter = attribute.split('.');
         let id = iter.next().unwrap();
@@ -32,15 +40,22 @@ impl Element {
         // NOTE: we now know that `id` is in the map.
         self.attributes.read()[id].read().get_or_create_attribute(iter)
     }
+    /// Returns a map of all the attributes this [`Element`] has.
+    #[must_use]
     pub fn attributes(&self) -> HashMap<Box<str>, Arc<Attribute>> {
         self.attributes.read().iter()
             .map(|(k, attr)| (k.clone(), attr.read().clone()))
             .collect()
     }
+    /// Returns a map of all the attribute's values that this [`Element`] has.
+    ///
+    /// # Note
+    /// This contains all sub-attributes as well (separated by a `.`).
+    #[must_use]
     pub fn attribute_value_map(&self) -> HashMap<Box<str>, Arc<AttributeValue>> {
         let mut map = HashMap::new();
         for (id, attr) in &*self.attributes.read() {
-            attr.read().sub_attribute_value_map(id, &mut map)
+            attr.read().sub_attribute_value_map(id, &mut map);
         }
         map
     }
@@ -52,6 +67,7 @@ pub struct Attribute {
     sub_attributes: RwLock<HashMap<Box<str>, Arc<Attribute>>>,
 }
 impl Attribute {
+    /// returns the current value of the attribute.
     pub fn value(&self) -> Option<Arc<AttributeValue>> {
         self.value.read().clone()
     }
@@ -60,15 +76,22 @@ impl Attribute {
         core::mem::swap(&mut new, &mut *self.value.write());
         new
     }
-    pub fn get_attribute(self: &Arc<Self>, path: &str) -> Arc<Attribute> {
+    /// returns the subattribute with the given id or creates it without a value if it doesn't exist.
+    pub fn get_or_create_subattribute(self: &Arc<Self>, path: &str) -> Arc<Attribute> {
         self.get_or_create_attribute(path.split('.'))
     }
-    pub fn get_attribute_if_exists(self: &Arc<Self>, path: &str) -> Option<Arc<Attribute>> {
+    /// returns the subattribute with the given id.
+    pub fn get_subattribute(self: &Arc<Self>, path: &str) -> Option<Arc<Attribute>> {
         self.get_attribute_no_create(path.split('.'))
     }
+    /// Returns a map of all subattributes.
     pub fn sub_attributes(&self) -> HashMap<Box<str>, Arc<Attribute>> {
         self.sub_attributes.read().clone()
     }
+    /// Returns a map of all subattributes.
+    ///
+    /// # Note
+    /// The ids in the map are relative to this attribute.
     pub fn full_sub_attribute_value_map(&self) -> HashMap<Box<str>, Arc<AttributeValue>> {
         let mut map = HashMap::new();
         for (id, child) in &*self.sub_attributes.read() {

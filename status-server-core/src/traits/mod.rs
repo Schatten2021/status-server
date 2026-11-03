@@ -1,6 +1,7 @@
-pub mod component;
-pub mod notification_provider;
-pub mod request_handler;
+//! Contains the definitions for all relevant traits for this crate ([`Component`], [`NotificationProvider`], [`RequestHandler`]).
+mod component;
+mod notification_provider;
+mod request_handler;
 
 
 pub use component::Component;

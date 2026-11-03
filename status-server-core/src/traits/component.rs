@@ -1,9 +1,9 @@
 #[async_trait::async_trait]
-/// A single Component in a server.
+/// A single Component in a status-server.
 pub trait Component: Sized + Send + Sync + 'static {
     /// The id of the component.
     ///
-    /// This is used to identify the config key for this component.
+    /// This is the configuration key for this component.
     const ID: &'static str;
 
     /// The type of the config.
@@ -17,20 +17,16 @@ pub trait Component: Sized + Send + Sync + 'static {
     /// Any actual initialization (dependency-management, etc.) should be done via [`Self::init`].
     fn new(config: Self::Config, handle: crate::Handle) -> Result<Self, Self::ConfigError>;
 
+    /// Errors that can occur while [initializing](Self::init) the component.
     type InitializationError: core::error::Error;
     /// Actually initializes the component.
     ///
-    /// This should do things like dependency-management, registration of notification methods,
-    /// request handlers, etc.
+    /// This should do things like dependency-management, registration of notification methods /
+    /// request handlers, starting ping-tasks, etc.
     fn init(&mut self, init_handle: crate::InitHandle) -> Result<(), Self::InitializationError> {
         let _ = init_handle;
         Ok(())
     }
     /// trigger a reconfiguration of the component.
-    ///
-    /// # Note
-    /// When reconfiguring, a component must not call a function on the [`ComponentHandle`] that
-    /// requires other components (such as [`ComponentHandle::add_component_dependency`] or similar),
-    /// as that could result in a deadlock.
     fn reconfigure(&mut self, config: Self::Config) -> Result<(), Self::ConfigError>;
 }

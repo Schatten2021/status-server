@@ -1,15 +1,13 @@
 //! Core Infrastructure crate for my Status server.
 //!
-//! This crate contains all the necessary definitions & wiring to allow the creation of
-//! [`Component`]s and [`NotificationProvider`]s.
+//! This crate primarily contains the [`Server`], the traits ([`Component`],
+//! [`NotificationProvider`], [`RequestHandler`]) and all the other "background" types
+//! ([`Notification`], [`Element`], [`Attribute`]) that make up the core infrastructure for
+//! my status server.
 //!
-//! Most importantly are:
-//! - [`ServerHandle`]: for interacting with the backend (initializing the server, etc.)
-//! - [`Component`]: for building components, getting access to new element-/notification-types
-//! - [`NotificationProvider`]: for actually sending out notifications
-//! - [`ComponentHandle`]: Handle for [`Components`] to interact with the server.
-//!     - IMPORTANT: These are customized for each [`Component`]. Do not switch these between
-//!                  components, or it will appear that the other component is sending the messages.
+//! If you're developing for this, check out [`prelude`], which contains all types you might want to
+//! use. These are also exported at the crate root, but if you probably don't want to import the
+//! modules that contain these types.
 
 #![cfg_attr(not(debug_assertions), deny(missing_docs))]
 #![cfg_attr(debug_assertions, warn(missing_docs))]
@@ -46,7 +44,7 @@ pub mod prelude {
     //!
     //! This module is also exported at the crate root, but since you might want to import the
     //! other modules, they are here as well for your convenience.
-    pub use crate::handles::{Server, Handle, InitHandle};
+    pub use crate::handles::{Server, Handle, InitHandle, ComponentRef, ComponentRefMut};
     pub use crate::notification::{Notification, Change};
     pub use crate::traits::{RequestHandler, Component, NotificationProvider};
     pub use crate::element::{Element, Attribute};

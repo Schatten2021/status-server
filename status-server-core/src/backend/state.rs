@@ -88,7 +88,7 @@ impl State {
 
         let config = self.get_config::<C>();
         let _guard = self.tokio_handle.enter();
-        let component = C::new(config, crate::Handle::new::<C>(self))
+        let component = C::new(config, crate::Handle::new(self))
             .map_err(InitializationError::ConfigError)?;
         // NOTE: Type-Info here to ensure that the type is consistent.
         let component: wrapper::Inner<C> = Arc::new(RwLock::new(component));
@@ -117,7 +117,7 @@ impl State {
     }
     pub fn register_request_handler<H>(&self, handler: H, component: TypeId)
     where H: crate::RequestHandler {
-        self.request_handles.write().push((Arc::new(handler), component))
+        self.request_handles.write().push((Arc::new(handler), component));
     }
     pub fn reload_config(&self) {
         info!("reloading config");
@@ -126,7 +126,7 @@ impl State {
         let config_lock = self.config.read();
         let _guard = self.tokio_handle.enter();
         for (component, data) in self.components.read().entries() {
-            component.reconfigure(config_lock.configs.get(data.read().id).cloned())
+            component.reconfigure(config_lock.configs.get(data.read().id).cloned());
         }
     }
 }
@@ -156,13 +156,15 @@ impl State {
     }
 }
 impl State {
+    #[expect(clippy::needless_pass_by_value, reason="Not passing by reference makes the code \
+    cleaner and is semantically more accurate.")]
     pub fn send_notification(&self, notification: crate::Notification) {
         let _guard = self.tokio_handle.enter();
         for (provider, _) in &*self.notification_provider.read() {
             let provider = provider.clone();
             let notification = notification.clone();
             tokio::spawn(async move {
-                provider.notify(notification)
+                provider.notify(notification);
             });
         }
     }
@@ -212,7 +214,7 @@ impl State {
                 element_id: Arc::from(element_id),
                 attribute_id: Arc::from(attribute_id),
                 change: crate::Change::Delete(val),
-            })
+            });
         }
         old_val
     }
