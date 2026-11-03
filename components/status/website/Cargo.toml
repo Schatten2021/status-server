@@ -1,0 +1,10 @@
+[package]
+name = "status-server-website-status-component"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+base.workspace = true
+jiff.workspace = true
+reqwest.workspace = true
+

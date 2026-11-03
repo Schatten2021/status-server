@@ -60,23 +60,34 @@ argon2 = { workspace = true, optional = true }
 # WORKSPACE
 #
 [workspace]
-members = ["api-types","default-components", "frontend","server", "status-server-core"]
+members = ["api-types", "components/status/website","default-components", "frontend","server", "status-server-core", "status-server-utils"]
 resolver = "3"
 
 [workspace.dependencies]
-utils = { version = "0.5", registry = "kellnr", features = ["never"] }
-default-components = { path = "default-components" }
-api-types = { path = "api-types" }
-tracing = "0.1"
+# core building blocks
 axum = "0.8"
 tokio = { version = "1.53", features = ["signal"] }
 serde = { version = "1", features = ["derive"] }
 parking_lot = "0.13"
-chrono = "0.4"
 toml = "1.1"
-server = { path = "server" }
-async-trait = "0.1"
 bytecode = { version = "0.4", registry = "kellnr", features = ["serde"] }
+# core utility crates
+tracing = "0.1"
+async-trait = "0.1"
 thiserror = "2"
+
+# for components
+base = { version = "4.0.0", path = "status-server-core", package = "status-server-core", registry = "kellnr" }
+reqwest = "0.13"
+
+# components
+website = { version = "1.0.0", path = "components/status/website", package = "status-server-website-component", registry = "kellnr" }
+
+# old
+utils = { version = "0.5", registry = "kellnr", features = ["never"] }
+default-components = { path = "default-components" }
+api-types = { path = "api-types" }
+chrono = "0.4"
+server = { path = "server" }
 argon2 = "0.6"
 jiff = { version = "0.2" }

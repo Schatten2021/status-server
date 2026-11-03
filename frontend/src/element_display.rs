@@ -52,7 +52,7 @@ fn render_attr_value(value: &AttributeValue) -> String {
             for (timestamp, value) in history {
                 writeln!(res, "{}: {},",
                          <chrono::DateTime<chrono::Local>>::from(*timestamp)
-                             .format("%d.%m.%Y %H:%M:%S%.3f").to_string(),
+                             .format("%d.%m.%Y %H:%M:%S%.3f"),
                          render_attr_value(value)
                 ).expect("unable to build history string");
             }
