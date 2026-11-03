@@ -19,6 +19,10 @@
 mod status;
 mod element_ext;
 mod core_ext;
+pub mod filter;
+pub mod config;
+#[cfg(test)]
+mod test_macros;
 
 pub use status::{Status, ONLINE_ATTRIBUTE_ID};
 pub use element_ext::ElementExt;

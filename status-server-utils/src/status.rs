@@ -131,3 +131,17 @@ impl From<Status> for bytecode::ByteCode {
         }
     }
 }
+impl TryFrom<&ByteCode> for Status {
+    type Error = NotAStatus;
+    fn try_from(value: &ByteCode) -> Result<Self, Self::Error> {
+        Ok(match value {
+            ByteCode::Bool(false) => Status::Offline,
+            ByteCode::Bool(true) => Status::Online,
+            ByteCode::String(s) if &**s == "degraded" => Status::Degraded,
+            _ => return Err(NotAStatus)
+        })
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, thiserror::Error)]
+#[error("The Attribute's value wasn't converted from a Status.")]
+pub struct NotAStatus;

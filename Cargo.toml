@@ -78,16 +78,17 @@ thiserror = "2"
 
 # for components
 base = { version = "4.0.0", path = "status-server-core", package = "status-server-core", registry = "kellnr" }
+utilities = { version = "1.0.0", path = "status-server-utils", package = "status-server-utils", registry = "kellnr" }
 reqwest = "0.13"
 
 # components
 website = { version = "1.0.0", path = "components/status/website", package = "status-server-website-component", registry = "kellnr" }
 
 # old
-utils = { version = "0.5", registry = "kellnr", features = ["never"] }
+utils = { version = "0.6", registry = "kellnr", features = ["never"] }
 default-components = { path = "default-components" }
 api-types = { path = "api-types" }
 chrono = "0.4"
 server = { path = "server" }
 argon2 = "0.6"
-jiff = { version = "0.2" }
+jiff = { version = "0.2", features = ["serde"] }

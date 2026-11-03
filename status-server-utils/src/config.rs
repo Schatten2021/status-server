@@ -1,0 +1,55 @@
+//! Utility structs for declaring configuration as `Status` or similar.
+
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
+/// Utility struct so that the actual configuration lives in `ID.status.`.
+///
+/// This is useful for distinguishing between Status providers and notification providers.
+/// (e.g. for websites/E-Mails/etc.)
+pub struct Status<T> {
+    /// The actual config
+    pub status: T
+}
+impl<T> Status<T> {
+    /// creates a new [`Status`]
+    pub const fn new(status: T) -> Self {
+        Self { status }
+    }
+}
+impl<T> From<T> for Status<T> {
+    fn from(value: T) -> Self {
+        Self::new(value)
+    }
+}
+// impl<T> From<Status<T>> for T {
+//     fn from(value: Status<T>) -> Self {
+//         value.status
+//     }
+// }
+
+
+/// Utility struct so that the actual configuration lives in `ID.notification.` (or `ID.notify`).
+///
+/// This is useful for distinguishing between Status providers and notification providers.
+/// (e.g. for websites/E-Mails/etc.)
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
+pub struct Notification<T> {
+    /// The actual config
+    #[serde(alias="notifications", alias="notify")]
+    pub notification: T,
+}
+impl<T> Notification<T> {
+    /// creates a new [`Notification`] config struct.
+    pub const fn new(val: T) -> Self {
+        Self { notification: val }
+    }
+}
+impl<T> From<T> for Notification<T> {
+    fn from(value: T) -> Self {
+        Self::new(value)
+    }
+}
+// impl<T> From<Notification<T>> for T {
+//     fn from(value: Notification<T>) -> Self {
+//         value.notification
+//     }
+// }
