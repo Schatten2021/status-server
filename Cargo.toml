@@ -60,7 +60,7 @@ argon2 = { workspace = true, optional = true }
 # WORKSPACE
 #
 [workspace]
-members = ["api-types","default-components", "frontend","server"]
+members = ["api-types","default-components", "frontend","server", "status-server-core"]
 resolver = "3"
 
 [workspace.dependencies]
@@ -79,3 +79,4 @@ async-trait = "0.1"
 bytecode = { version = "0.4", registry = "kellnr", features = ["serde"] }
 thiserror = "2"
 argon2 = "0.6"
+jiff = { version = "0.2" }

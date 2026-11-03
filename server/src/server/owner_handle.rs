@@ -105,7 +105,7 @@ impl axum::handler::Handler<(), ()> for ServerHandle {
                 info!("unable to handle request to {}", r.uri());
                 axum::response::Response::builder()
                     .status(404)
-                    .body(axum::body::Body::new(r#"<script> window.socket = new WebSocket("ws://127.0.0.1:8000/api/ws");</script>"#.to_string()))
+                    .body(axum::body::Body::new(r#"<h1>Unknown Endpoint</h1>"#.to_string()))
                     .unwrap()
             }))
         }
