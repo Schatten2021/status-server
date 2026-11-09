@@ -2716,6 +2716,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "status-server-minecraft-status-component"
+version = "1.0.0"
+dependencies = [
+ "jiff",
+ "minecraft-net",
+ "serde",
+ "serde_json",
+ "status-server-core",
+ "status-server-utils",
+ "tokio",
+ "toml",
+ "tracing",
+ "utils 0.6.0",
+]
+
+[[package]]
 name = "status-server-utils"
 version = "1.0.0"
 dependencies = [
