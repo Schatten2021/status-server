@@ -126,7 +126,6 @@ mod test {
     use base::Component;
     use utilities::filter::FilterPriority;
     use utilities::parse_test;
-    use crate::parse_test;
     use super::*;
     use toml::toml;
 

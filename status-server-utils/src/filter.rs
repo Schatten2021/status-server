@@ -194,8 +194,8 @@ impl Filtering<Status> for OnlineStateChange {
     fn matches(&self, value: &Status) -> bool {
         match self {
             OnlineStateChange::Any => true,
-            OnlineStateChange::Online => value.is_offline(),
-            OnlineStateChange::Offline => value.is_online(),
+            OnlineStateChange::Online => value.is_online(),
+            OnlineStateChange::Offline => value.is_offline(),
             OnlineStateChange::Degraded => matches!(value, Status::Degraded),
         }
     }
@@ -324,20 +324,6 @@ mod test {
                 },
                 state_changes: SingleFilter::default(),
             });
-            parse_test!(state_change(Filter): toml!{
-                state.allow = ["create", { attribute.event = "any" }]
-            } => Filter {
-                component: SingleFilter::default(),
-                entity: SingleFilter::default(),
-                state_changes: SingleFilter {
-                    whitelist: vec![StateChange::CreateEntity, StateChange::AttributeChange(AttributeChange {
-                        id: None,
-                        event: AttributeEvent::Any
-                    })],
-                    blacklist: vec![],
-                    priority: FilterPriority::Whitelist,
-                }
-            });
             parse_test!(mixed(Filter): toml!{
                 component.allow = ["foo"]
                 entity.deny = ["bar"]
@@ -362,15 +348,15 @@ mod test {
         }
         mod behavior {
             use super::*;
-            use server::{AttributeEdit, AttributeValue, AttributeValueChange, Notification, NotificationReason};
+            use std::sync::Arc;
+            use base::{Notification, Change};
+            use bytecode::ByteCode;
             behavior_test!(test1(Filter: toml!{
-                component.allow = ["foo"]
-                component.deny = ["bar", "foo"]
                 entity.allow = ["foo", "bar"]
                 entity.deny = ["bar"]
                 entity.default = "deny"
                 state.allow = [
-                    "create",
+                    { online = "down" },
                     { attribute.id = "foo", attribute.exact = true },
                     { attribute.id = "bar", attribute.exact = false },
                 ]
@@ -378,87 +364,59 @@ mod test {
                 state.mode = "explicit-whitelist"
             })::allows:
                 denies Notification {
-                    component_id: "foo".to_string(),
-                    element_id: "foo".to_string(),
-                    reason: NotificationReason::NewElement(true), // state.deny.online also denies new creations.
+                    element_id: Arc::from("foo"),
+                    attribute_id: Arc::from("online"),
+                    change: Change::New(Arc::new(ByteCode::Bool(true)))
                 },
                 allows Notification {
-                    component_id: "foo".to_string(),
-                    element_id: "foo".to_string(),
-                    reason: NotificationReason::NewElement(false),
+                    element_id: Arc::from("foo"),
+                    attribute_id: Arc::from("online"),
+                    change: Change::New(Arc::new(ByteCode::Bool(false))),
                 },
                 denies Notification {
-                    component_id: "bar".to_string(),
-                    element_id: "foo".to_string(),
-                    reason: NotificationReason::NewElement(true),
+                    element_id: Arc::from("smth"),
+                    attribute_id: Arc::from("online"),
+                    change: Change::New(Arc::new(ByteCode::Bool(false))),
                 },
                 denies Notification {
-                    component_id: "foo".to_string(),
-                    element_id: "bar".to_string(),
-                    reason: NotificationReason::NewElement(true),
-                },
-                denies Notification {
-                    component_id: "smth".to_string(),
-                    element_id: "foo".to_string(),
-                    reason: NotificationReason::NewElement(true),
-                },
-                denies Notification {
-                    component_id: "foo".to_string(),
-                    element_id: "foo".to_string(),
-                    reason: NotificationReason::OnlineStatusChanged(true),
-                },
-                denies Notification {
-                    component_id: "foo".to_string(),
-                    element_id: "foo".to_string(),
-                    reason: NotificationReason::OnlineStatusChanged(false),
+                    element_id: Arc::from("foo"),
+                    attribute_id: Arc::from("online"),
+                    change: Change::Change(Arc::new(ByteCode::Bool(false)), Arc::new(ByteCode::Bool(true))),
                 },
                 allows Notification {
-                    component_id: "foo".to_string(),
-                    element_id: "foo".to_string(),
-                    reason: NotificationReason::AttributeEdit(AttributeEdit {
-                        id: "foo".to_string(),
-                        change: AttributeValueChange::Create(AttributeValue::Marker)
-                    }),
+                    element_id: Arc::from("foo"),
+                    attribute_id: Arc::from("online"),
+                    change: Change::Change(Arc::new(ByteCode::Bool(true)), Arc::new(ByteCode::Bool(false))),
                 },
                 allows Notification {
-                    component_id: "foo".to_string(),
-                    element_id: "foo".to_string(),
-                    reason: NotificationReason::AttributeEdit(AttributeEdit {
-                        id: "foo".to_string(),
-                        change: AttributeValueChange::Edit(AttributeValue::Marker, AttributeValue::Marker)
-                    }),
+                    element_id: Arc::from("foo"),
+                    attribute_id: Arc::from("foo"),
+                    change: Change::New(Arc::new(ByteCode::Unit))
                 },
                 allows Notification {
-                    component_id: "foo".to_string(),
-                    element_id: "foo".to_string(),
-                    reason: NotificationReason::AttributeEdit(AttributeEdit {
-                        id: "foo".to_string(),
-                        change: AttributeValueChange::Delete(AttributeValue::Marker)
-                    }),
+                    element_id: Arc::from("foo"),
+                    attribute_id: Arc::from("foo"),
+                    change: Change::Change(Arc::new(ByteCode::Unit), Arc::new(ByteCode::Unit)),
+                },
+                allows Notification {
+                    element_id: Arc::from("foo"),
+                    attribute_id: Arc::from("foo"),
+                    change: Change::Delete(Arc::new(ByteCode::Unit)),
                 },
                 denies Notification {
-                    component_id: "foo".to_string(),
-                    element_id: "foo".to_string(),
-                    reason: NotificationReason::AttributeEdit(AttributeEdit {
-                        id: "foo.bar".to_string(),
-                        change: AttributeValueChange::Create(AttributeValue::Marker)
-                    }),
+                    element_id: Arc::from("foo"),
+                    attribute_id: Arc::from("foo.bar"),
+                    change: Change::New(Arc::new(ByteCode::Unit)),
                 },
                 allows Notification {
-                    component_id: "foo".to_string(),
-                    element_id: "foo".to_string(),
-                    reason: NotificationReason::AttributeEdit(AttributeEdit {
-                        id: "bar".to_string(),
-                        change: AttributeValueChange::Create(AttributeValue::Marker)
-                    }),
+                    element_id: Arc::from("foo"),
+                    attribute_id: Arc::from("bar"),
+                    change: Change::New(Arc::new(ByteCode::Unit)),
                 },
                 allows Notification {
-                    component_id: "foo".to_string(),
-                    element_id: "foo".to_string(),
-                    reason: NotificationReason::AttributeEdit(AttributeEdit {
-                        id: "bar.foo".to_string(),
-                        change: AttributeValueChange::Create(AttributeValue::Marker)
-                    }),
+                    element_id: Arc::from("foo"),
+                    attribute_id: Arc::from("bar.foo"),
+                    change: Change::New(Arc::new(ByteCode::Unit)),
                 },
             );
         }
@@ -532,11 +490,10 @@ mod test {
     }
     mod state_change {
         use super::*;
-        use server::{AttributeValue, NotificationReason};
+        // use server::{AttributeValue, NotificationReason};
         mod parse {
             use super::*;
             parse_test!(empty(StateChange): toml::Table::new() => error);
-            parse_test!(create(StateChange): toml::Value::String("create".to_string()) => StateChange::CreateEntity);
             parse_test!(attribute_change(StateChange): toml!{
                 attribute.id = "foo.bar"
                 attribute.event = "create"
@@ -557,183 +514,125 @@ mod test {
         }
         mod behavior {
             use super::*;
-            use server::{AttributeEdit, AttributeValueChange};
-            behavior_test! {create(StateChange: toml::Value::String("create".to_string()))::matches:
-                allows NotificationReason::NewElement(true),
-                allows NotificationReason::NewElement(false),
-                denies NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Create(AttributeValue::Marker),
-                }),
-                denies NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Edit(AttributeValue::Marker, AttributeValue::Marker),
-                }),
-                denies NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Delete(AttributeValue::Marker)
-                }),
-                denies NotificationReason::OnlineStatusChanged(true),
-                denies NotificationReason::OnlineStatusChanged(false),
+            use base::Change;
+            use std::sync::Arc;
+            use bytecode::ByteCode as Value;
+            macro_rules! notif {
+                ($attr:literal, $change:ident($($value:expr),*)) => {
+                    Notification {
+                        element_id: Arc::from(""),
+                        attribute_id: Arc::from($attr),
+                        change: Change::$change($(Arc::new($value)),*),
+                    }
+                };
             }
             behavior_test!{attribute_create(StateChange: toml!{
                 attribute.event = "create"
             })::matches:
-                denies NotificationReason::NewElement(true),
-                denies NotificationReason::NewElement(false),
-                allows NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Create(AttributeValue::Marker),
-                }),
-                denies NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Edit(AttributeValue::Marker, AttributeValue::Marker),
-                }),
-                denies NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Delete(AttributeValue::Marker)
-                }),
-                denies NotificationReason::OnlineStatusChanged(true),
-                denies NotificationReason::OnlineStatusChanged(false),
+                allows notif!("foo", New(Value::Unit)),
+                denies notif!("foo", Change(Value::Unit, Value::Unit)),
+                denies notif!("foo", Delete(Value::Unit)),
+                allows notif!("online", New(Value::Bool(true))),
+                allows notif!("online", New(Value::Bool(false))),
+                allows notif!("online", New(Value::String("degraded".to_string()))),
             }
             behavior_test!{attribute_change(StateChange: toml!{
                 attribute.event = "change"
             })::matches:
-                denies NotificationReason::NewElement(true),
-                denies NotificationReason::NewElement(false),
-                denies NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Create(AttributeValue::Marker),
-                }),
-                allows NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Edit(AttributeValue::Marker, AttributeValue::Marker),
-                }),
-                denies NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Delete(AttributeValue::Marker)
-                }),
-                denies NotificationReason::OnlineStatusChanged(true),
-                denies NotificationReason::OnlineStatusChanged(false),
+                denies notif!("foo", New(Value::Unit)),
+                allows notif!("foo", Change(Value::Unit, Value::Unit)),
+                denies notif!("foo", Delete(Value::Unit)),
+                denies notif!("online", New(Value::Bool(true))),
+                denies notif!("online", New(Value::Bool(false))),
+                denies notif!("online", New(Value::String("degraded".to_string()))),
             }
             behavior_test!{attribute_delete(StateChange: toml!{
                 attribute.event = "delete"
             })::matches:
-                denies NotificationReason::NewElement(true),
-                denies NotificationReason::NewElement(false),
-                denies NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Create(AttributeValue::Marker),
-                }),
-                denies NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Edit(AttributeValue::Marker, AttributeValue::Marker),
-                }),
-                allows NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Delete(AttributeValue::Marker)
-                }),
-                denies NotificationReason::OnlineStatusChanged(true),
-                denies NotificationReason::OnlineStatusChanged(false),
+                denies notif!("foo", New(Value::Unit)),
+                denies notif!("foo", Change(Value::Unit, Value::Unit)),
+                allows notif!("foo", Delete(Value::Unit)),
+                denies notif!("online", New(Value::Bool(true))),
+                denies notif!("online", New(Value::Bool(false))),
+                denies notif!("online", New(Value::String("degraded".to_string()))),
             }
             behavior_test!{attribute_edit(StateChange: toml!{
                 attribute.event = "any"
             })::matches:
-                denies NotificationReason::NewElement(true),
-                denies NotificationReason::NewElement(false),
-                allows NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Create(AttributeValue::Marker),
-                }),
-                allows NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Edit(AttributeValue::Marker, AttributeValue::Marker),
-                }),
-                allows NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Delete(AttributeValue::Marker)
-                }),
-                denies NotificationReason::OnlineStatusChanged(true),
-                denies NotificationReason::OnlineStatusChanged(false),
+                allows notif!("foo", New(Value::Unit)),
+                allows notif!("foo", Change(Value::Unit, Value::Unit)),
+                allows notif!("foo", Delete(Value::Unit)),
+                allows notif!("online", New(Value::Bool(true))),
+                allows notif!("online", New(Value::Bool(false))),
+                allows notif!("online", New(Value::String("degraded".to_string()))),
             }
             behavior_test!{online_status_change(StateChange: toml!{
                 online = "any"
             })::matches:
-                allows NotificationReason::NewElement(true),
-                allows NotificationReason::NewElement(false),
-                denies NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Create(AttributeValue::Marker),
-                }),
-                denies NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Edit(AttributeValue::Marker, AttributeValue::Marker),
-                }),
-                denies NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Delete(AttributeValue::Marker)
-                }),
-                allows NotificationReason::OnlineStatusChanged(true),
-                allows NotificationReason::OnlineStatusChanged(false),
+                denies notif!("foo", New(Value::Unit)),
+                denies notif!("foo", Change(Value::Unit, Value::Unit)),
+                denies notif!("foo", Delete(Value::Unit)),
+                allows notif!("online", New(Value::Bool(true))),
+                allows notif!("online", New(Value::Bool(false))),
+                allows notif!("online", New(Value::String("degraded".to_string()))),
             }
             behavior_test!{online_status_change_up(StateChange: toml!{
                 online = "up"
             })::matches:
-                allows NotificationReason::NewElement(true),
-                denies NotificationReason::NewElement(false),
-                denies NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Create(AttributeValue::Marker),
-                }),
-                denies NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Edit(AttributeValue::Marker, AttributeValue::Marker),
-                }),
-                denies NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Delete(AttributeValue::Marker)
-                }),
-                allows NotificationReason::OnlineStatusChanged(true),
-                denies NotificationReason::OnlineStatusChanged(false),
+                denies notif!("foo", New(Value::Unit)),
+                denies notif!("foo", Change(Value::Unit, Value::Unit)),
+                denies notif!("foo", Delete(Value::Unit)),
+                allows notif!("online", New(Value::Bool(true))),
+                denies notif!("online", New(Value::Bool(false))),
+                denies notif!("online", New(Value::String("degraded".to_string()))),
             }
             behavior_test!{online_status_change_down(StateChange: toml!{
                 online = "down"
             })::matches:
-                denies NotificationReason::NewElement(true),
-                allows NotificationReason::NewElement(false),
-                denies NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Create(AttributeValue::Marker),
-                }),
-                denies NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Edit(AttributeValue::Marker, AttributeValue::Marker),
-                }),
-                denies NotificationReason::AttributeEdit(AttributeEdit {
-                    id: "foo".to_string(),
-                    change: AttributeValueChange::Delete(AttributeValue::Marker)
-                }),
-                denies NotificationReason::OnlineStatusChanged(true),
-                allows NotificationReason::OnlineStatusChanged(false),
+                denies notif!("foo", New(Value::Unit)),
+                denies notif!("foo", Change(Value::Unit, Value::Unit)),
+                denies notif!("foo", Delete(Value::Unit)),
+                denies notif!("online", New(Value::Bool(true))),
+                allows notif!("online", New(Value::Bool(false))),
+                denies notif!("online", New(Value::String("degraded".to_string()))),
+            }
+            behavior_test!{online_status_change_degrade(StateChange: toml!{
+                online = "degraded"
+            })::matches:
+                denies notif!("foo", New(Value::Unit)),
+                denies notif!("foo", Change(Value::Unit, Value::Unit)),
+                denies notif!("foo", Delete(Value::Unit)),
+                denies notif!("online", New(Value::Bool(true))),
+                denies notif!("online", New(Value::Bool(false))),
+                allows notif!("online", New(Value::String("degraded".to_string()))),
             }
         }
     }
     mod online_state_change {
         use super::*;
+        use crate::status::Status;
         // no parsing, because that's trivial.
         mod behavior {
             use super::*;
             behavior_test!(online(OnlineStateChange: toml::Value::String("up".to_string()))::matches:
-                allows true,
-                denies false,
+                allows Status::Online,
+                denies Status::Offline,
+                denies Status::Degraded,
             );
             behavior_test!(offline(OnlineStateChange: toml::Value::String("down".to_string()))::matches:
-                denies true,
-                allows false,
+                denies Status::Online,
+                allows Status::Offline,
+                denies Status::Degraded,
+            );
+            behavior_test!(degraded(OnlineStateChange: toml::Value::String("degraded".to_string()))::matches:
+                denies Status::Online,
+                denies Status::Offline,
+                allows Status::Degraded,
             );
             behavior_test!(any(OnlineStateChange: toml::Value::String("any".to_string()))::matches:
-                allows true,
-                allows false,
+                allows Status::Online,
+                allows Status::Offline,
+                allows Status::Degraded,
             );
         }
     }
@@ -822,29 +721,33 @@ mod test {
     }
     mod attribute_event {
         use super::*;
-        use server::AttributeValue;
         // No parsing, because that's trivial.
+        macro_rules! change {
+            ($change:ident($($value:ident),*)) => {
+                ::base::Change::$change($(::std::sync::Arc::new(::bytecode::ByteCode::$value)),*)
+            };
+        }
         mod behavior {
             use super::*;
             behavior_test!(create(AttributeEvent: toml::Value::String("create".to_string()))::matches:
-                allows AttributeValueChange::Create(AttributeValue::Marker),
-                denies AttributeValueChange::Edit(AttributeValue::Marker, AttributeValue::Marker),
-                denies AttributeValueChange::Delete(AttributeValue::Marker),
+                allows change!(New(Unit)),
+                denies change!(Change(Unit, Unit)),
+                denies change!(Delete(Unit)),
             );
             behavior_test!(change(AttributeEvent: toml::Value::String("change".to_string()))::matches:
-                denies AttributeValueChange::Create(AttributeValue::Marker),
-                allows AttributeValueChange::Edit(AttributeValue::Marker, AttributeValue::Marker),
-                denies AttributeValueChange::Delete(AttributeValue::Marker),
+                denies change!(New(Unit)),
+                allows change!(Change(Unit, Unit)),
+                denies change!(Delete(Unit)),
             );
             behavior_test!(delete(AttributeEvent: toml::Value::String("delete".to_string()))::matches:
-                denies AttributeValueChange::Create(AttributeValue::Marker),
-                denies AttributeValueChange::Edit(AttributeValue::Marker, AttributeValue::Marker),
-                allows AttributeValueChange::Delete(AttributeValue::Marker),
+                denies change!(New(Unit)),
+                denies change!(Change(Unit, Unit)),
+                allows change!(Delete(Unit)),
             );
             behavior_test!(any(AttributeEvent: toml::Value::String("any".to_string()))::matches:
-                allows AttributeValueChange::Create(AttributeValue::Marker),
-                allows AttributeValueChange::Edit(AttributeValue::Marker, AttributeValue::Marker),
-                allows AttributeValueChange::Delete(AttributeValue::Marker),
+                allows change!(New(Unit)),
+                allows change!(Change(Unit, Unit)),
+                allows change!(Delete(Unit)),
             );
         }
     }

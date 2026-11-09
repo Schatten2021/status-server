@@ -3,6 +3,9 @@ name = "status-server-utils"
 version = "1.0.0"
 edition = "2024"
 
+[features]
+test-macros = []
+
 [dependencies]
 serde.workspace = true
 base.workspace = true

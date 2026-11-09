@@ -5,6 +5,7 @@ edition = "2024"
 
 [dev-dependencies]
 toml.workspace = true
+utilities = { workspace = true, features = ["test-macros"] }
 
 [dependencies]
 base.workspace = true
