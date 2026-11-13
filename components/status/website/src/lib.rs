@@ -1,14 +1,37 @@
-use std::collections::HashMap;
-use base::{Handle, InitHandle};
-use utilities::*;
-use utilities::filter::SingleFilter;
-use std::convert::Infallible as Never;
-use tokio::time::MissedTickBehavior;
+//! Component for keeping track of the status of websites
 
+#![cfg_attr(not(debug_assertions), deny(missing_docs))]
+#![cfg_attr(debug_assertions, warn(missing_docs))]
+#![warn(clippy::pedantic)]
+#![warn(clippy::complexity, clippy::suspicious, clippy::perf, clippy::style, clippy::allow_attributes_without_reason)]
+#![allow(
+    clippy::needless_continue,
+    reason = "adding a `continue` often makes the code easier to read."
+)]
+#![allow(
+    clippy::missing_errors_doc,
+    clippy::doc_markdown,
+    reason = "don't want these lints."
+)]
+#![cfg_attr(not(debug_assertions), deny(clippy::undocumented_unsafe_blocks))]
+#![cfg_attr(debug_assertions, warn(clippy::undocumented_unsafe_blocks))]
+
+#[allow(unused_imports, reason="is usually used when anything other than `filters` are selected.")]
 #[macro_use]
 extern crate tracing;
 
-const LAST_SEEN_ID: &str = "website.last_seen";
+use std::collections::HashMap;
+use base::{Handle, InitHandle};
+use utilities::{
+    config,
+    ServerExt,
+    filter::SingleFilter
+};
+use std::convert::Infallible as Never;
+use tokio::time::MissedTickBehavior;
+
+/// The id of the attribute specifying when the website was last seen online.
+pub const LAST_SEEN_ID: &str = "website.last_seen";
 
 
 const fn hourly() -> jiff::SignedDuration {
@@ -16,13 +39,27 @@ const fn hourly() -> jiff::SignedDuration {
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
+/// The configuration for a single website.
 pub struct Config {
-    url: String,
+    /// The url to be pinged.
+    /// Requires "http(s)://" prefix.
+    pub url: String,
+
+    /// The interval in which to ping the website.
+    /// Defaults to once every hour.
+    ///
+    /// For more info on the format see [`utils::duration_parsing`]
     #[serde(default="hourly")]
     #[serde(with="utils::duration_parsing")]
-    interval: jiff::SignedDuration,
+    pub interval: jiff::SignedDuration,
+    /// The status to accept/reject.
+    ///
+    /// # Note
+    /// This always prioritizes the whitelist over the blacklist.
+    /// It also always accepts any "Ok"ish (200-299) unless the status is in the blacklist and
+    /// rejects any other status.
     #[serde(default)]
-    status: SingleFilter<u16>,
+    pub status: SingleFilter<u16>,
 }
 
 impl Default for Config {

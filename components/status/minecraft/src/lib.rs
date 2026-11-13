@@ -1,32 +1,77 @@
+//! Component allowing for the tracking of the status of minecraft servers.
+
+#![cfg_attr(not(debug_assertions), deny(missing_docs))]
+#![cfg_attr(debug_assertions, warn(missing_docs))]
+#![warn(clippy::pedantic)]
+#![warn(clippy::complexity, clippy::suspicious, clippy::perf, clippy::style, clippy::allow_attributes_without_reason)]
+#![allow(
+    clippy::needless_continue,
+    reason = "adding a `continue` often makes the code easier to read."
+)]
+#![allow(
+    clippy::missing_errors_doc,
+    clippy::doc_markdown,
+    reason = "don't want these lints."
+)]
+#![cfg_attr(not(debug_assertions), deny(clippy::undocumented_unsafe_blocks))]
+#![cfg_attr(debug_assertions, warn(clippy::undocumented_unsafe_blocks))]
+
+#[allow(unused_imports, reason="is usually used when anything other than `filters` are selected.")]
+#[macro_use]
+extern crate tracing;
+
 use std::collections::HashMap;
 use base::{Component, Handle, InitHandle};
 use std::convert::Infallible;
 use tokio::time::MissedTickBehavior;
-use tracing::{error, trace};
 use utilities::{ServerExt, Status};
 
 pub mod attribute_ids {
+    //! The ids for the attributes that the component sets.
+
+    /// When the server was last seen
     pub const LAST_SEEN: &str = "minecraft.last_seen";
+    /// The version the server is running on.
     pub const VERSION: &str = "minecraft.version";
+    /// The protocol version that the server currently runs on.
     pub const PROTOCOL_VERSION: &str = "minecraft.protocol.version";
+    /// Parent attribute for all statistics on players (max, online sample).
     pub const PLAYERS: &str = "minecraft.players";
+    /// The configured maximum number of players for this server.
     pub const MAX_PLAYERS: &str = "minecraft.players.max";
+    /// The amount of players currently online.
     pub const ONLINE_PLAYERS: &str = "minecraft.players.online";
+    /// An excerpt from the list of players that are currently online.
     pub const PLAYER_SAMPLE: &str = "minecraft.players.sample";
+    /// The description of the server.
     pub const DESCRIPTION: &str = "minecraft.description";
+    /// The icon that the server is displayed with.
     pub const FAVICON: &str = "minecraft.favicon";
+    /// Whether the server enforces secure chat.
     pub const ENFORCES_SECURE_CHAT: &str = "minecraft.chat.enforces_secure_chat";
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+/// Main config struct.
+///
+/// Separates the [`JavaConfig`] from a potential bedrock config.
 pub struct Config {
+    /// The configuration for the java servers.
     pub java: HashMap<Box<str>, JavaConfig>,
 }
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+/// Configuration for a single Minecraft Java server to be checked.
 pub struct JavaConfig {
+    /// The url of the server to check.
     pub url: Box<str>,
+    /// The port of the server.
+    /// Defaults to 25565 (the default server port).
     #[serde(default="java_default_port")]
     pub port: u16,
+    /// The interval in which to ping the server.
+    /// Defaults to once every hour.
+    ///
+    /// For more information on the format see [`utils::duration_parsing`]
     #[serde(default="hourly")]
     #[serde(with="utils::duration_parsing")]
     pub interval: jiff::SignedDuration,
@@ -52,16 +97,7 @@ const fn hourly() -> jiff::SignedDuration {
 
 /// [`Component`] to allow keeping track of minecraft servers.
 ///
-/// # Attributes
-/// Sets the following attributes (if provided by the server):
-/// - `minecraft.version`: The version of the minecraft server
-/// - `minecraft.protocol`: The protocol version of the minecraft server
-/// - `minecraft.players.max`: The maximum number of players that can be online at the same time
-/// - `minecraft.players.online`: The amount of currently online players
-/// - `minecraft.players.sample`: A sample of the players that are online (if any player is online & the server provides it)
-/// - `minecraft.description`: The description of the server
-/// - `minecraft.favicon`: The favicon of the server
-/// - `minecraft.enforces_secure_chat`: whether the server enforces secure chat.
+/// For the attributes it sets, see [`attribute_ids`].
 pub struct MinecraftStatus {
     config: Config,
     task_handles: HashMap<Box<str>, tokio::task::JoinHandle<()>>,
@@ -162,7 +198,7 @@ fn start_ping(id: Box<str>, conf: JavaConfig, state: Handle) -> tokio::task::Joi
                     set_attr!(PLAYER_SAMPLE, sample.into_iter()
                         .map(|p| p.name)
                         .collect::<Vec<_>>()
-                    )
+                    );
                 } else {
                     delete_attr!(ONLINE_PLAYERS);
                 }
