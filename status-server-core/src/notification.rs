@@ -17,6 +17,13 @@ pub struct Notification {
     /// The actual change that occurred.
     pub change: Change,
 }
+impl Notification {
+    /// creates a new notification.
+    #[must_use]
+    pub const fn new(element_id: Arc<str>, attribute_id: Arc<str>, change: Change) -> Self {
+        Self { element_id, attribute_id, change }
+    }
+}
 #[derive(Clone, Debug, PartialEq)]
 /// A change of an attribute.
 ///

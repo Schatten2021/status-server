@@ -20,9 +20,9 @@
 #[macro_use]
 extern crate tracing;
 
-use std::sync::Arc;
-use parking_lot::RwLock;
 use base::{Change, Handle, InitHandle, Notification};
+use parking_lot::RwLock;
+use std::sync::Arc;
 use utilities::ElementExt;
 use utilities::filter::Filter;
 
@@ -216,4 +216,120 @@ fn extract_online_status_subject_and_body(notification: &Notification, name: &st
         ),
         stat => { error!("missed online status {stat}"); return None }
     })
+}
+#[cfg(test)]
+mod test {
+    use super::*;
+    use base::Component;
+    use toml::toml;
+    use utilities::config::Notification;
+    use utilities::parse_test;
+    mod parsing {
+        use super::*;
+        use utilities::filter::{FilterPriority, OnlineStateChange, SingleFilter, StateChange};
+        parse_test!(empty(<EmailNotifications as Component>::Config): toml::Table::new() => error);
+        parse_test!(minimal(<EmailNotifications as Component>::Config): toml!{
+            [notify]
+            address = "noreply@example.com"
+            password = "Password123"
+            server = "example.com"
+            notify = []
+        } => Notification::new(Config {
+            address: "noreply@example.com".to_string(),
+            password: "Password123".to_string(),
+            server: "example.com".to_string(),
+            name: "No Reply".to_string(),
+            subscribers: vec![],
+            filter: Filter::default(),
+        }));
+        parse_test!(maximal(<EmailNotifications as Component>::Config): toml!{
+            [notify]
+            address = "noreply@example.com"
+            password = "Password123"
+            server = "example.com"
+            name = "foo"
+            subscribers = [
+                "foo@example.com",
+                { to = "bar@example.com" },
+                { mail="test@example.com", filter.elements.deny = ["bar"] },
+            ]
+            filter.state.mode = "explicit-whitelist"
+            filter.state.allow = [ { online = "down" } ]
+        } => Notification::new(Config {
+            address: "noreply@example.com".to_string(),
+            password: "Password123".to_string(),
+            server: "example.com".to_string(),
+            name: "foo".to_string(),
+            subscribers: vec![
+                Subscriber::Default("foo@example.com".to_string()),
+                Subscriber::Custom { email: "bar@example.com".to_string(), filter: Filter::default() },
+                Subscriber::Custom {
+                    email: "test@example.com".to_string(),
+                    filter: Filter {
+                        component: SingleFilter::default(),
+                        entity: SingleFilter {
+                            whitelist: vec![],
+                            blacklist: vec!["bar".to_string()],
+                            priority: FilterPriority::Whitelist,
+                        },
+                        state_changes: SingleFilter::default(),
+                    }
+                }
+            ],
+            filter: Filter {
+                component: SingleFilter::default(),
+                entity: SingleFilter::default(),
+                state_changes: SingleFilter {
+                    whitelist: vec![StateChange::OnlineStateChange(OnlineStateChange::Offline)],
+                    blacklist: vec![],
+                    priority: FilterPriority::Blacklist
+                }
+            }
+        }));
+    }
+    mod behavior {
+        use super::*;
+        use base::AttributeValue as ByteCode;
+        use utilities::filter::{FilterPriority, OnlineStateChange, SingleFilter, StateChange};
+        #[test]
+        fn get_email() {
+            let subscriber = Subscriber::Default("mail@example.com".to_string());
+            assert_eq!(subscriber.get_email(), "mail@example.com");
+            assert_eq!(Subscriber::Custom {
+                email: "test@example.com".to_string(),
+                filter: Filter::default(),
+            }.get_email(), "test@example.com");
+        }
+        #[test]
+        fn allows() {
+            let filter = Filter {
+                component: SingleFilter::default(),
+                entity: SingleFilter::default(),
+                state_changes: SingleFilter {
+                    whitelist: vec![StateChange::OnlineStateChange(OnlineStateChange::Offline)],
+                    blacklist: vec![],
+                    priority: FilterPriority::Blacklist,
+                },
+            };
+            let default_subscriber = Subscriber::Default("test@example.com".to_string());
+            let custom_subscriber = Subscriber::Custom {
+                email: "test@foobar.com".to_string(),
+                filter,
+            };
+            let test_notif1 = base::Notification {
+                element_id: Arc::from("asdf"),
+                attribute_id: Arc::from("online"),
+                change: Change::New(Arc::new(ByteCode::Bool(true))),
+            };
+            let test_notif2 = base::Notification {
+                element_id: Arc::from("asdf"),
+                attribute_id: Arc::from("online"),
+                change: Change::New(Arc::new(ByteCode::Bool(false))),
+            };
+            assert!(default_subscriber.allows(&test_notif1));
+            assert!(default_subscriber.allows(&test_notif2));
+            assert!(!custom_subscriber.allows(&test_notif1));
+            assert!(custom_subscriber.allows(&test_notif2));
+        }
+    }
 }
