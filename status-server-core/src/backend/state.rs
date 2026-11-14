@@ -96,7 +96,7 @@ impl State {
         let info = RwLock::new(wrapper::ComponentInfo::new::<C>());
         lock.insert(component.clone(), info);
         drop(lock);
-        component.write().init(crate::InitHandle::new::<C>(Arc::downgrade(self)))
+        component.write().init(crate::InitHandle::new::<C>(self), crate::Handle::new(self))
             .map_err(InitializationError::InitError)
     }
     pub fn get_component<C: crate::Component>(&self) -> Option<Arc<RwLock<C>>> {

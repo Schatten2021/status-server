@@ -23,8 +23,11 @@ pub trait Component: Sized + Send + Sync + 'static {
     ///
     /// This should do things like dependency-management, registration of notification methods /
     /// request handlers, starting ping-tasks, etc.
-    fn init(&mut self, init_handle: crate::InitHandle) -> Result<(), Self::InitializationError> {
-        let _ = init_handle;
+    ///
+    /// # Note
+    /// The second handle passed into this function is equivalent to the one passed into [`Self::new`].
+    fn init(&mut self, init_handle: crate::InitHandle, handle: crate::Handle) -> Result<(), Self::InitializationError> {
+        let _ = (init_handle, handle);
         Ok(())
     }
     /// trigger a reconfiguration of the component.

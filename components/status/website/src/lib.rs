@@ -27,7 +27,6 @@ use utilities::{
     ServerExt,
     filter::SingleFilter
 };
-use std::convert::Infallible as Never;
 use tokio::time::MissedTickBehavior;
 
 /// The id of the attribute specifying when the website was last seen online.
@@ -80,7 +79,7 @@ pub struct WebsiteStatus {
 impl base::Component for WebsiteStatus {
     const ID: &'static str = "website";
     type Config = config::Status<HashMap<String, Config>>;
-    type ConfigError = Never;
+    type ConfigError = !;
 
     fn new(config: Self::Config, handle: Handle) -> Result<Self, Self::ConfigError> {
         let config = config.status;
@@ -91,8 +90,8 @@ impl base::Component for WebsiteStatus {
         })
     }
 
-    type InitializationError = Never;
-    fn init(&mut self, _init_handle: InitHandle) -> Result<(), Self::InitializationError> {
+    type InitializationError = !;
+    fn init(&mut self, _init_handle: InitHandle, _handle: base::Handle) -> Result<(), Self::InitializationError> {
         self.task_handles = self.config.iter()
             .map(|(a, b)| (a.clone(), b.clone()))
             .map(|(id, config)| {

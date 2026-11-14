@@ -54,13 +54,16 @@ default-components.workspace = true
 clap = { version = "4.6", features = ["derive"] }
 toml.workspace = true
 argon2 = { workspace = true, optional = true }
+minecraft.workspace = true
+website.workspace = true
+email.workspace = true
 
 
 #
 # WORKSPACE
 #
 [workspace]
-members = ["api-types", "components/status/minecraft", "components/status/website","default-components", "frontend","server", "status-server-core", "status-server-utils"]
+members = ["api-types", "components/notifications/email", "components/status/minecraft", "components/status/website","default-components", "frontend","server", "status-server-core", "status-server-utils"]
 resolver = "3"
 
 [workspace.dependencies]
@@ -82,8 +85,10 @@ utilities = { version = "1.0.0", path = "status-server-utils", package = "status
 reqwest = "0.13"
 
 # components
-website = { version = "1.0.0", path = "components/status/website", package = "status-server-website-component", registry = "kellnr" }
-minecraft = { version = "1.0.0", path = "components/status/minecraft", package = "status-server-minecraft-component" }
+website = { version = "1.0.0", path = "components/status/website", package = "status-server-website-status-component", registry = "kellnr" }
+minecraft = { version = "1.0.0", path = "components/status/minecraft", package = "status-server-minecraft-status-component", registry = "kellnr" }
+
+email = { version = "1.0.0", path = "components/notifications/email", package = "status-server-email-notification-component", registry = "kellnr" }
 
 # old
 utils = { version = "0.6", registry = "kellnr", features = ["never"] }

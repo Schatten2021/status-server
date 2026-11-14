@@ -2693,6 +2693,9 @@ dependencies = [
  "clap",
  "default-components",
  "server",
+ "status-server-email-notification-component",
+ "status-server-minecraft-status-component",
+ "status-server-website-status-component",
  "tokio",
  "toml",
  "tracing",
@@ -2713,6 +2716,20 @@ dependencies = [
  "toml",
  "tracing",
  "untyped",
+]
+
+[[package]]
+name = "status-server-email-notification-component"
+version = "1.0.0"
+dependencies = [
+ "lettre",
+ "parking_lot 0.13.0",
+ "serde",
+ "status-server-core",
+ "status-server-utils",
+ "tokio",
+ "toml",
+ "tracing",
 ]
 
 [[package]]
@@ -2855,7 +2872,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

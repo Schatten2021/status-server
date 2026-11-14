@@ -19,9 +19,9 @@ pub struct InitHandle {
     type_id: TypeId,
 }
 impl InitHandle {
-    pub(crate) fn new<C: crate::Component>(state: Weak<State>) -> Self {
+    pub(crate) fn new<C: crate::Component>(state: &Arc<State>) -> Self {
         Self {
-            state,
+            state: Arc::downgrade(state),
             type_id: TypeId::of::<crate::backend::component_wrapper::Inner<C>>(),
         }
     }

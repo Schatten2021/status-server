@@ -1,14 +1,17 @@
-use crate::{Status, ONLINE_ATTRIBUTE_ID};
+use crate::{ONLINE_ATTRIBUTE_ID, Status};
+use bytecode::ByteCode;
 
 /// Extension trait for [`base::Element`]s.
 pub trait ElementExt {
     /// Retrieves the online status (if it exists)
     #[must_use]
     fn online_status(&self) -> Option<Status>;
+    /// Retrieves the name of the element (if it has one).
+    #[must_use]
+    fn name(&self) -> Option<Box<str>>;
 }
 impl ElementExt for base::Element {
     fn online_status(&self) -> Option<Status> {
-        use bytecode::ByteCode;
         use serde::Deserialize;
 
         let val = self.get(ONLINE_ATTRIBUTE_ID)?
@@ -27,5 +30,11 @@ impl ElementExt for base::Element {
         }
         Status::deserialize((*val).clone())
             .ok()
+    }
+    fn name(&self) -> Option<Box<str>> {
+        match &*self.get("name")?.value()? {
+            ByteCode::String(content) => Some(Box::from(&**content)),
+            _ => None,
+        }
     }
 }

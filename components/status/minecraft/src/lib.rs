@@ -22,7 +22,6 @@ extern crate tracing;
 
 use std::collections::HashMap;
 use base::{Component, Handle, InitHandle};
-use std::convert::Infallible;
 use tokio::time::MissedTickBehavior;
 use utilities::{ServerExt, Status};
 
@@ -106,7 +105,7 @@ pub struct MinecraftStatus {
 impl Component for MinecraftStatus {
     const ID: &'static str = "minecraft";
     type Config = utilities::config::Status<Config>;
-    type ConfigError = Infallible;
+    type ConfigError = !;
 
     fn new(config: Self::Config, handle: Handle) -> Result<Self, Self::ConfigError> {
         Ok(Self {
@@ -116,9 +115,9 @@ impl Component for MinecraftStatus {
         })
     }
 
-    type InitializationError = Infallible;
+    type InitializationError = !;
 
-    fn init(&mut self, _init_handle: InitHandle) -> Result<(), Self::InitializationError> {
+    fn init(&mut self, _init_handle: InitHandle, _handle: base::Handle) -> Result<(), Self::InitializationError> {
         self.task_handles = self.config.java.iter()
             .map(|(a, b)| (a.clone(), b.clone()))
             .map(|(id, conf)| (id.clone(), start_ping(id, conf, self.handle.clone())))
