@@ -1,0 +1,21 @@
+[package]
+name = "status-server-ntfy-notification-component"
+version = "1.0.0"
+edition = "2024"
+
+[dev-dependencies]
+toml.workspace = true
+utilities = { workspace = true, features = ["test-macros"] }
+
+[dependencies]
+base.workspace = true
+serde.workspace = true
+utilities.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+bytecode.workspace = true
+
+reqwest = { workspace = true, features = ["json"] }
+url = { workspace = true, features = ["serde"]}
+parking_lot.workspace = true
+strfmt.workspace = true
