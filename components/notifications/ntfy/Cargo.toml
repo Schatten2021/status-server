@@ -13,7 +13,6 @@ serde.workspace = true
 utilities.workspace = true
 tokio.workspace = true
 tracing.workspace = true
-bytecode.workspace = true
 
 reqwest = { workspace = true, features = ["json"] }
 url = { workspace = true, features = ["serde"]}

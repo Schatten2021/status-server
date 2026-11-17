@@ -234,3 +234,63 @@ impl base::NotificationProvider for NotificationProvider {
         }
     }
 }
+
+
+#[cfg(test)]
+mod test {
+    use base::Component;
+    use utilities::filter::{FilterPriority, SingleFilter};
+    use utilities::parse_test;
+    use toml::toml;
+    use super::*;
+
+    parse_test!(empty(<NtfyNotifications as Component>::Config): toml::Table::new() => error);
+    parse_test!(full(<NtfyNotifications as Component>::Config): toml!{
+        [[notify]]
+        base = "ntfy.sh"
+        topic = "test"
+        title = "{element_id} {reason_short}"
+        message = "{element_id} {reason_long}"
+        tags = ["foo"]
+        priority = 1
+        click = "https://example.com"
+        attach = "https://example.com/file.jpg"
+        markdown = true
+        icon = "https://example.com/icon.png"
+        filename = "file.jpg"
+        delay = "30min"
+        email = "foo@example.com"
+        call = "+1234556789"
+
+        filter.changes.default = "deny"
+        auth_token = "tk_asdf"
+    } => utilities::config::Notification::new(vec![
+        Config {
+            base: "ntfy.sh".to_string(),
+            topic: "test".to_string(),
+            title: Some("{element_id} {reason_short}".to_string()),
+            message: "{element_id} {reason_long}".to_string(),
+            tags: vec!["foo".to_string()],
+            priority: Some(1),
+            click: Some("https://example.com".parse().unwrap()),
+            attach: Some("https://example.com/file.jpg".parse().unwrap()),
+            markdown: Some(true),
+            icon: Some("https://example.com/icon.png".parse().unwrap()),
+            filename: Some("file.jpg".to_string()),
+            delay: Some("30min".to_string()),
+            email: Some("foo@example.com".to_string()),
+            call: Some("+1234556789".to_string()),
+            filter: Filter {
+                component: SingleFilter::default(),
+                entity: SingleFilter::default(),
+                state_changes: SingleFilter {
+                    whitelist: vec![],
+                    blacklist: vec![],
+                    priority: FilterPriority::Blacklist,
+                },
+            },
+            auth_token: Some("tk_asdf".to_string()),
+        },
+    ]));
+    // TODO: add formatting test
+}

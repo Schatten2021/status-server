@@ -2752,7 +2752,6 @@ dependencies = [
 name = "status-server-ntfy-notification-component"
 version = "1.0.0"
 dependencies = [
- "bytecode",
  "parking_lot 0.13.0",
  "reqwest",
  "serde",
