@@ -1,9 +1,14 @@
 //! contains the types for [`Notification`]s.
 use std::sync::Arc;
+use crate::Element;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 /// A Notification sent out when an attribute is changed.
 pub struct Notification {
+    /// A reference to the Element.
+    ///
+    /// Added here so that callers don't have to request it from the central server every time.
+    pub element: Arc<Element>,
     /// The id of the element that was changed.
     ///
     /// # Note
@@ -20,8 +25,8 @@ pub struct Notification {
 impl Notification {
     /// creates a new notification.
     #[must_use]
-    pub const fn new(element_id: Arc<str>, attribute_id: Arc<str>, change: Change) -> Self {
-        Self { element_id, attribute_id, change }
+    pub const fn new(element: Arc<Element>, element_id: Arc<str>, attribute_id: Arc<str>, change: Change) -> Self {
+        Self { element, element_id, attribute_id, change }
     }
 }
 #[derive(Clone, Debug, PartialEq)]

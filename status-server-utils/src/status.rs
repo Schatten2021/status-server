@@ -144,4 +144,5 @@ impl TryFrom<&ByteCode> for Status {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, thiserror::Error)]
 #[error("The Attribute's value wasn't converted from a Status.")]
+/// Returned when the status-attribute's value wasn't a valid status.
 pub struct NotAStatus;

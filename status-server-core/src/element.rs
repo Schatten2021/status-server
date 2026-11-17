@@ -5,10 +5,18 @@ use std::sync::Arc;
 use crate::AttributeValue;
 
 /// A single Element that the status-server checks.
+#[derive(Debug)]
 pub struct Element {
     attributes: RwLock<HashMap<Box<str>, RwLock<Arc<Attribute>>>>,
 }
 impl Element {
+    /// creates an empty element.
+    ///
+    /// Meant for tests only.
+    #[must_use]
+    pub fn empty() -> Arc<Self> {
+        Self::create()
+    }
     pub(crate) fn create() -> Arc<Self> {
         Arc::new(Self {
             attributes: RwLock::new(HashMap::new()),
@@ -62,6 +70,7 @@ impl Element {
 }
 
 /// An attribute of an [`Element`].
+#[derive(Debug)]
 pub struct Attribute {
     value: RwLock<Option<Arc<AttributeValue>>>,
     sub_attributes: RwLock<HashMap<Box<str>, Arc<Attribute>>>,

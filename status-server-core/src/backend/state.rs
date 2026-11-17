@@ -189,12 +189,14 @@ impl State {
         self.elements.read().clone()
     }
     pub fn set_attribute(&self, element_id: &str, attribute_id: &str, value: crate::AttributeValue) -> Option<Arc<crate::AttributeValue>> {
-        let attribute = self.add_element(element_id)
+        let element = self.add_element(element_id);
+        let attribute = element
             .get_or_insert(attribute_id);
         let value = Arc::new(value);
         let old = attribute.set_value(value.clone());
         if matches!(&old, Some(val) if val == &value) { return old; }
         let notification = crate::Notification {
+            element,
             element_id: Arc::from(element_id),
             attribute_id: Arc::from(attribute_id),
             change: match old.clone() {
@@ -206,11 +208,13 @@ impl State {
         old
     }
     pub fn delete_attribute(&self, element_id: &str, attribute_id: &str, recursive: bool) -> Option<Arc<crate::AttributeValue>> {
-        let attribute = self.get_element(element_id)?
+        let element = self.get_element(element_id)?;
+        let attribute = element
             .get(attribute_id)?;
         let old_val = attribute.delete(recursive);
         if let Some(val) = old_val.clone() {
             self.send_notification(crate::Notification {
+                element,
                 element_id: Arc::from(element_id),
                 attribute_id: Arc::from(attribute_id),
                 change: crate::Change::Delete(val),

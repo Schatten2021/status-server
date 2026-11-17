@@ -364,56 +364,67 @@ mod test {
                 state.mode = "explicit-whitelist"
             })::allows:
                 denies Notification {
+                    element: ::base::Element::empty(),
                     element_id: Arc::from("foo"),
                     attribute_id: Arc::from("online"),
                     change: Change::New(Arc::new(ByteCode::Bool(true)))
                 },
                 allows Notification {
+                    element: ::base::Element::empty(),
                     element_id: Arc::from("foo"),
                     attribute_id: Arc::from("online"),
                     change: Change::New(Arc::new(ByteCode::Bool(false))),
                 },
                 denies Notification {
+                    element: ::base::Element::empty(),
                     element_id: Arc::from("smth"),
                     attribute_id: Arc::from("online"),
                     change: Change::New(Arc::new(ByteCode::Bool(false))),
                 },
                 denies Notification {
+                    element: ::base::Element::empty(),
                     element_id: Arc::from("foo"),
                     attribute_id: Arc::from("online"),
                     change: Change::Change(Arc::new(ByteCode::Bool(false)), Arc::new(ByteCode::Bool(true))),
                 },
                 allows Notification {
+                    element: ::base::Element::empty(),
                     element_id: Arc::from("foo"),
                     attribute_id: Arc::from("online"),
                     change: Change::Change(Arc::new(ByteCode::Bool(true)), Arc::new(ByteCode::Bool(false))),
                 },
                 allows Notification {
+                    element: ::base::Element::empty(),
                     element_id: Arc::from("foo"),
                     attribute_id: Arc::from("foo"),
                     change: Change::New(Arc::new(ByteCode::Unit))
                 },
                 allows Notification {
+                    element: ::base::Element::empty(),
                     element_id: Arc::from("foo"),
                     attribute_id: Arc::from("foo"),
                     change: Change::Change(Arc::new(ByteCode::Unit), Arc::new(ByteCode::Unit)),
                 },
                 allows Notification {
+                    element: ::base::Element::empty(),
                     element_id: Arc::from("foo"),
                     attribute_id: Arc::from("foo"),
                     change: Change::Delete(Arc::new(ByteCode::Unit)),
                 },
                 denies Notification {
+                    element: ::base::Element::empty(),
                     element_id: Arc::from("foo"),
                     attribute_id: Arc::from("foo.bar"),
                     change: Change::New(Arc::new(ByteCode::Unit)),
                 },
                 allows Notification {
+                    element: ::base::Element::empty(),
                     element_id: Arc::from("foo"),
                     attribute_id: Arc::from("bar"),
                     change: Change::New(Arc::new(ByteCode::Unit)),
                 },
                 allows Notification {
+                    element: ::base::Element::empty(),
                     element_id: Arc::from("foo"),
                     attribute_id: Arc::from("bar.foo"),
                     change: Change::New(Arc::new(ByteCode::Unit)),
@@ -520,6 +531,7 @@ mod test {
             macro_rules! notif {
                 ($attr:literal, $change:ident($($value:expr),*)) => {
                     Notification {
+                        element: ::base::Element::empty(),
                         element_id: Arc::from(""),
                         attribute_id: Arc::from($attr),
                         change: Change::$change($(Arc::new($value)),*),

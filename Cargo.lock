@@ -2749,6 +2749,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "status-server-ntfy-notification-component"
+version = "1.0.0"
+dependencies = [
+ "bytecode",
+ "parking_lot 0.13.0",
+ "reqwest",
+ "serde",
+ "status-server-core",
+ "status-server-utils",
+ "strfmt",
+ "tokio",
+ "toml",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "status-server-utils"
 version = "1.0.0"
 dependencies = [

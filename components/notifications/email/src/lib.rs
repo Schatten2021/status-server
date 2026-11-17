@@ -102,7 +102,6 @@ impl Subscriber {
 }
 
 struct NotificationProvider {
-    server_handle: Handle,
     config: Arc<RwLock<Config>>,
     credentials: lettre::transport::smtp::authentication::Credentials,
 }
@@ -124,10 +123,9 @@ impl base::Component for EmailNotifications {
 
     type InitializationError = !;
 
-    fn init(&mut self, init_handle: InitHandle, handle: Handle) -> Result<(), Self::InitializationError> {
+    fn init(&mut self, init_handle: InitHandle, _handle: Handle) -> Result<(), Self::InitializationError> {
         let config = self.config.read();
         init_handle.add_notification_provider(NotificationProvider {
-            server_handle: handle,
             config: self.config.clone(),
             credentials: lettre::transport::smtp::authentication::Credentials::new(
                 config.address.clone(),
@@ -146,9 +144,7 @@ impl base::NotificationProvider for NotificationProvider {
     fn notify(&self, notification: Notification) {
         let config = self.config.read();
         if !config.filter.allows(&notification) { return; }
-        let element = self.server_handle.get_element(&notification.element_id)
-            .expect("received notification for non-existent element?!?");
-        let name = element.name()
+        let name = notification.element.name()
             .unwrap_or_else(|| Box::from(&*notification.element_id));
         let (subject, body) = get_subject_and_body(&notification, &name, &notification.element_id);
         if let Err(e) = self.send_message(subject, &body, &notification, &config) {
@@ -318,10 +314,12 @@ mod test {
             };
             let test_notif1 = base::Notification {
                 element_id: Arc::from("asdf"),
+                element: base::Element::empty(),
                 attribute_id: Arc::from("online"),
                 change: Change::New(Arc::new(ByteCode::Bool(true))),
             };
             let test_notif2 = base::Notification {
+                element: base::Element::empty(),
                 element_id: Arc::from("asdf"),
                 attribute_id: Arc::from("online"),
                 change: Change::New(Arc::new(ByteCode::Bool(false))),

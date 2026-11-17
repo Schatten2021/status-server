@@ -16,7 +16,7 @@
 #![cfg_attr(not(debug_assertions), deny(clippy::undocumented_unsafe_blocks))]
 #![cfg_attr(debug_assertions, warn(clippy::undocumented_unsafe_blocks))]
 
-mod status;
+pub mod status;
 mod element_ext;
 mod core_ext;
 pub mod filter;
