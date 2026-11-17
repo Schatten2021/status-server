@@ -79,7 +79,7 @@ pub struct Config {
     pub users: Vec<ConfigUser>,
     #[serde(alias="role", default)]
     pub roles: HashMap<String, Role>,
-    #[serde(with="utils::duration_parsing", default="day")]
+    // #[serde(with="utils::duration_parsing", default="day")]
     pub session_duration: chrono::Duration,
 }
 
