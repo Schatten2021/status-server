@@ -59,7 +59,7 @@ parking_lot = { workspace = true, optional = true }
 # API & frontend
 axum = { workspace = true, optional = true }
 # api
-api-types-old = { workspace = true, features = ["server-support"], optional = true }
+api-types-old = { path = "../api-types", package = "api-types", features = ["server-support"], optional = true }
 serde_json = { version = "1", optional = true }
 # websocket
 futures-util = { version = "0.3", optional = true }

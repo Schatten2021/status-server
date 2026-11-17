@@ -11,7 +11,6 @@ utilities = { workspace = true, features = ["test-macros"] }
 base.workspace = true
 serde.workspace = true
 utilities.workspace = true
-tokio.workspace = true
 tracing.workspace = true
 
 lettre = "0.11"

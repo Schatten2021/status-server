@@ -1,0 +1,18 @@
+[package]
+name = "status-server-api-types"
+version = "4.0.0"
+edition = "2024"
+
+[features]
+server-side-conversions = ["dep:base"]
+websockets = []
+history = ["dep:jiff"]
+auth = []
+
+default = ["websockets", "history", "auth"]
+
+[dependencies]
+serde.workspace = true
+bytecode.workspace = true
+base = { workspace = true, optional = true }
+jiff = { workspace = true, features = ["serde"], optional = true }
