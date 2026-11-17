@@ -2665,6 +2665,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "status-server-api-component"
+version = "1.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "parking_lot 0.13.0",
+ "serde",
+ "serde_json",
+ "status-server-api-types",
+ "status-server-core",
+ "status-server-utils",
+ "tokio",
+ "toml",
+ "tracing",
+]
+
+[[package]]
 name = "status-server-api-types"
 version = "4.0.0"
 dependencies = [

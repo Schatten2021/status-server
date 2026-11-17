@@ -2,6 +2,7 @@
 
 use base::{Notification, Change};
 use std::hash::Hash;
+use std::sync::Arc;
 use crate::{Status, ONLINE_ATTRIBUTE_ID};
 
 const fn always() -> bool { true }
@@ -14,13 +15,13 @@ pub struct Filter {
     #[serde(alias="components", alias="component-id", alias="component_id", alias="source", alias="source-id", alias="source_id")]
     #[serde(default)]
     /// [`SingleFilter`] filtering the id of the component that caused the [`Notification`].
-    pub component: SingleFilter<String>,
+    pub component: SingleFilter<Box<str>>,
 
     #[serde(default)]
     #[serde(alias="entities", alias="entity-id", alias="entity_id",
         alias="element", alias="elements", alias="element-id", alias="element_id")]
     /// [`SingleFilter`] filtering the id of the target entity of the [`Notification`].
-    pub entity: SingleFilter<String>,
+    pub entity: SingleFilter<Box<str>>,
 
     #[serde(alias="state-change",
         alias="state", alias="states",
@@ -34,7 +35,7 @@ impl Filter {
     /// whether the filter allows the given message.
     #[must_use]
     pub fn allows(&self, message: &Notification) -> bool {
-        self.entity.allows(&*message.element_id) &&
+        self.entity.allows(&message.element_id) &&
             self.state_changes.allows(message)
     }
 }
@@ -185,6 +186,11 @@ impl<T: Eq> Filtering<T> for T {
         self == value
     }
 }
+impl Filtering<Arc<str>> for Box<str> {
+    fn matches(&self, value: &Arc<str>) -> bool {
+        **self == **value
+    }
+}
 impl Filtering<str> for String {
     fn matches(&self, value: &str) -> bool {
         self == value
@@ -304,8 +310,8 @@ mod test {
                 component.default = "deny"
             } => Filter {
                 component: SingleFilter {
-                    whitelist: vec!["foo".to_string()],
-                    blacklist: vec!["bar".to_string()],
+                    whitelist: vec!["foo".to_string().into_boxed_str()],
+                    blacklist: vec!["bar".to_string().into_boxed_str()],
                     priority: FilterPriority::Blacklist
                 },
                 entity: SingleFilter::default(),
@@ -318,8 +324,8 @@ mod test {
             } => Filter {
                 component: SingleFilter::default(),
                 entity: SingleFilter {
-                    whitelist: vec!["foo".to_string()],
-                    blacklist: vec!["bar".to_string()],
+                    whitelist: vec!["foo".to_string().into_boxed_str()],
+                    blacklist: vec!["bar".to_string().into_boxed_str()],
                     priority: FilterPriority::Blacklist
                 },
                 state_changes: SingleFilter::default(),
@@ -330,13 +336,13 @@ mod test {
                 state.default = "deny"
             } => Filter {
                 component: SingleFilter {
-                    whitelist: vec!["foo".to_string()],
+                    whitelist: vec!["foo".to_string().into_boxed_str()],
                     blacklist: vec![],
                     priority: FilterPriority::Whitelist,
                 },
                 entity: SingleFilter {
                     whitelist: vec![],
-                    blacklist: vec!["bar".to_string()],
+                    blacklist: vec!["bar".to_string().into_boxed_str()],
                     priority: FilterPriority::Whitelist,
                 },
                 state_changes: SingleFilter {

@@ -265,7 +265,7 @@ mod test {
                         component: SingleFilter::default(),
                         entity: SingleFilter {
                             whitelist: vec![],
-                            blacklist: vec!["bar".to_string()],
+                            blacklist: vec!["bar".to_string().into_boxed_str()],
                             priority: FilterPriority::Whitelist,
                         },
                         state_changes: SingleFilter::default(),

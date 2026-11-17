@@ -67,7 +67,7 @@ websockets.workspace = true
 #
 [workspace]
 members = [
-    "api-types",
+    "api-types", "components/api/api",
     "components/api/api-types",
     "components/notifications/email",
     "components/notifications/ntfy",
