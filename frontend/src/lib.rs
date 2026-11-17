@@ -30,7 +30,7 @@ use futures_util::SinkExt;
 use gloo_net::websocket::Message;
 use yew::{Context, Html};
 use crate::status::AppState;
-use api_types::{ApiResponse, States};
+use api_types_old::{ApiResponse, States};
 
 
 #[cfg(debug_assertions)]
@@ -65,7 +65,7 @@ struct App {
 enum AppMessage {
     Authenticated(String),
     LoadedInitial(AppState),
-    ReceivedMessage(api_types::websocket::Message),
+    ReceivedMessage(api_types_old::websocket::Message),
 }
 impl yew::Component for App {
     type Message = AppMessage;
@@ -113,7 +113,7 @@ impl yew::Component for App {
                     let mut websocket = gloo_net::websocket::futures::WebSocket::open(&url)
                         .expect("unable to open websocket");
                     if let Some(id) = session_id {
-                        match serde_json::to_string(&api_types::websocket::UpstreamMessage::Login(id)) {
+                        match serde_json::to_string(&api_types_old::websocket::UpstreamMessage::Login(id)) {
                             Ok(v) => websocket.send(Message::Text(v)).await.expect("unable to send login websocket message."),
                             Err(e) => error!("couldn't serialize Login Websocket message: {e}"),
                         }
@@ -122,7 +122,7 @@ impl yew::Component for App {
                         let message = match message {
                             Message::Text(msg) => {
                                 trace!("received message: {msg}");
-                                serde_json::from_str::<api_types::websocket::Message>(&msg)
+                                serde_json::from_str::<api_types_old::websocket::Message>(&msg)
                                     .expect("received an invalid message from the server!")
                             },
                             Message::Bytes(_) => {
@@ -140,7 +140,7 @@ impl yew::Component for App {
                 let link = ctx.link().clone();
                 wasm_bindgen_futures::spawn_local(async move {
                     let initial: ApiResponse<States, ()> = gloo_net::http::Request::post("/api/current")
-                        .json(&api_types::auth::Authentication { session_id: session_id.clone() }).expect("unable to serialize Authentication JSON")
+                        .json(&api_types_old::auth::Authentication { session_id: session_id.clone() }).expect("unable to serialize Authentication JSON")
                         .send().await.expect("unable to send request to /api/current")
                         .json().await.expect("unable to read api response from /api/current");
                     let mut data = match initial {

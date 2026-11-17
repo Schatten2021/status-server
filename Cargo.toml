@@ -54,16 +54,32 @@ default-components.workspace = true
 clap = { version = "4.6", features = ["derive"] }
 toml.workspace = true
 argon2 = { workspace = true, optional = true }
+
+# components
 minecraft.workspace = true
 website.workspace = true
 email.workspace = true
+websockets.workspace = true
 
 
 #
 # WORKSPACE
 #
 [workspace]
-members = ["api-types", "components/notifications/email", "components/notifications/ntfy", "components/status/minecraft", "components/status/website","default-components", "frontend","server", "status-server-core", "status-server-utils"]
+members = [
+    "api-types",
+    "components/api/api-types",
+    "components/notifications/email",
+    "components/notifications/ntfy",
+    "components/notifications/websockets",
+    "components/status/minecraft",
+    "components/status/website",
+    "default-components",
+    "frontend",
+    "server",
+    "status-server-core",
+    "status-server-utils"
+]
 resolver = "3"
 
 [workspace.dependencies]
@@ -86,17 +102,19 @@ reqwest = "0.13"
 strfmt = "0.2"
 url = "2"
 serde_json = "1"
+futures-util = "0.3"
 
 # components
 website = { version = "1.0.0", path = "components/status/website", package = "status-server-website-status-component", registry = "kellnr" }
 minecraft = { version = "1.0.0", path = "components/status/minecraft", package = "status-server-minecraft-status-component", registry = "kellnr" }
 
 email = { version = "1.0.0", path = "components/notifications/email", package = "status-server-email-notification-component", registry = "kellnr" }
+websockets = { version = "1.0.0", path = "components/notifications/websockets", package = "status-server-websockets-component", registry = "kellnr" }
 
 # old
 utils = { version = "0.6", registry = "kellnr", features = ["never"] }
 default-components = { path = "default-components" }
-api-types = { path = "api-types" }
+api-types-old = { path = "api-types", package = "api-types" }
 chrono = "0.4"
 server = { path = "server" }
 argon2 = "0.6"

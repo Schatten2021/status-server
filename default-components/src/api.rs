@@ -134,7 +134,7 @@ mod handles {
                     Ok(v) => ($code, v),
                     Err(e) => {
                         error!("couldn't JSON-serialize response: {e}");
-                        match ::serde_json::to_string(&::api_types::ApiResponse::<(), ()>::ServerError(::api_types::ServerError {
+                        match ::serde_json::to_string(&::api_types_old::ApiResponse::<(), ()>::ServerError(::api_types_old::ServerError {
                             id: "json.serialize".to_string(),
                             message: e.to_string(),
                         })) {
@@ -151,19 +151,19 @@ mod handles {
     /// When the request was ok
     macro_rules! ok {
             ($val:expr) => {
-                json!(200, ::api_types::ApiResponse::<_, ()>::Ok($val))
+                json!(200, ::api_types_old::ApiResponse::<_, ()>::Ok($val))
             };
         }
     /// User error
     macro_rules! err {
             ($code:literal, $val:expr) => {
-                json!($code, ::api_types::ApiResponse::<(), _>::ClientError($val))
+                json!($code, ::api_types_old::ApiResponse::<(), _>::ClientError($val))
             };
         }
     /// Server-side exception
     macro_rules! exception {
             ($id:literal, $msg:expr) => {
-                json!(500, ::api_types::ApiResponse::<(), ()>::ServerError(::api_types::ServerError {
+                json!(500, ::api_types_old::ApiResponse::<(), ()>::ServerError(::api_types_old::ServerError {
                     id: $id.to_string(),
                     message: $msg.to_string()
                 }))
@@ -182,8 +182,8 @@ mod handles {
     pub async fn current(request: Request, state: &ComponentHandle, element_filter: &SingleFilter<String>, attribute_filter: &SingleFilter<AttributeIdMatcher>) -> (u16, String) {
         use axum::extract::rejection::JsonRejection;
         #[cfg(feature = "auth")]
-        let user = match Json::<api_types::auth::Authentication>::from_request(request, &()).await {
-            Ok(Json(api_types::auth::Authentication { session_id })) => match crate::auth::User::from_session_id(Some(session_id), state) {
+        let user = match Json::<api_types_old::auth::Authentication>::from_request(request, &()).await {
+            Ok(Json(api_types_old::auth::Authentication { session_id })) => match crate::auth::User::from_session_id(Some(session_id), state) {
                 Ok(v) => v,
                 Err(e) => return exception!("auth.internal", e.to_string()),
             },
@@ -193,9 +193,9 @@ mod handles {
         #[cfg(feature = "auth")]
         if user.is_admin || user.ignores_default_api_rules {
             trace!("user is ignoring rules.");
-            return ok!(api_types::States::from(state.get_states()))
+            return ok!(api_types_old::States::from(state.get_states()))
         }
-        ok!(api_types::States::from(state.get_states()
+        ok!(api_types_old::States::from(state.get_states()
             .into_iter()
             .filter(|(id, _)| element_filter.allows(id))
             .map(|(id, mut state)| {
@@ -208,7 +208,7 @@ mod handles {
     #[cfg(feature = "history")]
     pub async fn history_attribute(request: Request, state: &ComponentHandle, attribute_filter: &SingleFilter<AttributeIdMatcher>, element_filter: &SingleFilter<String>) -> (u16, String) {
         use axum::extract::{FromRequest, Json};
-        let Json(args): Json<api_types::history::AttributeHistoryRequest> = match Json::from_request(request, &()).await {
+        let Json(args): Json<api_types_old::history::AttributeHistoryRequest> = match Json::from_request(request, &()).await {
             Ok(v) => v,
             Err(_e) => return err!(400, "missing element_id or attribute_id"),
         };
@@ -234,8 +234,8 @@ mod handles {
         match history {
             None => err!(404, "Historization not active"),
             Some(Err(e)) => exception!("history.internal", e.to_string()),
-            Some(Ok(v)) => ok!(api_types::history::AttributeHistory(v.into_iter()
-                .map(|(timestamp, new_val)| api_types::history::AttributeHistoryElement {
+            Some(Ok(v)) => ok!(api_types_old::history::AttributeHistory(v.into_iter()
+                .map(|(timestamp, new_val)| api_types_old::history::AttributeHistoryElement {
                     timestamp,
                     new_value: new_val.map(Into::into),
                 })
@@ -246,7 +246,7 @@ mod handles {
     #[cfg(feature = "history")]
     pub async fn history_online(request: Request, state: &ComponentHandle, element_filter: &SingleFilter<String>) -> (u16, String) {
         use axum::extract::{FromRequest, Json};
-        let Json(args): Json<api_types::history::OnlineStateHistoryRequest> = match Json::from_request(request, &()).await {
+        let Json(args): Json<api_types_old::history::OnlineStateHistoryRequest> = match Json::from_request(request, &()).await {
             Ok(v) => v,
             Err(_e) => return err!(400, "missing element_id"),
         };
@@ -271,8 +271,8 @@ mod handles {
         match history {
             None => err!(404, "History not enabled"),
             Some(Err(e)) => exception!("history.internal", e.to_string()),
-            Some(Ok(v)) => ok!(api_types::history::OnlineStateHistory(v.into_iter()
-                            .map(|(timestamp, new_val)| api_types::history::OnlineStateHistoryElement {
+            Some(Ok(v)) => ok!(api_types_old::history::OnlineStateHistory(v.into_iter()
+                            .map(|(timestamp, new_val)| api_types_old::history::OnlineStateHistoryElement {
                                 timestamp,
                                 new_state: new_val,
                             })
@@ -283,7 +283,7 @@ mod handles {
     #[cfg(feature = "auth")]
     pub async fn login(request: Request, state: &ComponentHandle) -> (u16, String) {
         use axum::extract::{FromRequest, Json};
-        let Json(args): Json<api_types::auth::LoginRequest> = match Json::from_request(request, &()).await {
+        let Json(args): Json<api_types_old::auth::LoginRequest> = match Json::from_request(request, &()).await {
             Ok(v) => v,
             Err(_e) => return err!(400, "missing username/password"),
         };
@@ -294,7 +294,7 @@ mod handles {
         });
         match session_id {
             None => err!(404, "Auth not enabled."),
-            Some(Ok(Some(v))) => ok!(api_types::auth::LoginResponse { session_id: v }),
+            Some(Ok(Some(v))) => ok!(api_types_old::auth::LoginResponse { session_id: v }),
             Some(Ok(None)) => err!(401, "invalid username/password"),
             Some(Err(e)) => exception!("auth.internal", e.to_string()),
         }

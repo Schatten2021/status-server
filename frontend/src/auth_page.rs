@@ -7,7 +7,7 @@ pub struct Props {
 }
 pub enum Message {
     RequestLogin,
-    LoginResultReceived(api_types::ApiResponse<api_types::auth::LoginResponse, String>),
+    LoginResultReceived(api_types_old::ApiResponse<api_types_old::auth::LoginResponse, String>),
 }
 pub struct LoginPage {
     username_ref: NodeRef,
@@ -35,15 +35,15 @@ impl yew::Component for LoginPage {
                 let link = ctx.link().clone();
                 wasm_bindgen_futures::spawn_local(async move {
                     link.send_message(Message::LoginResultReceived(gloo_net::http::Request::post("/api/login")
-                        .json(&api_types::auth::LoginRequest { username, password }).expect("unable to serialize Authentication JSON")
+                        .json(&api_types_old::auth::LoginRequest { username, password }).expect("unable to serialize Authentication JSON")
                         .send().await.expect("unable to send request to /api/current")
                         .json().await.expect("unable to read api response from /api/current")));
                 });
             }
             Message::LoginResultReceived(response) => match response {
-                api_types::ApiResponse::Ok(api_types::auth::LoginResponse { session_id }) => ctx.props().on_login.emit(session_id),
-                api_types::ApiResponse::ServerError(e) => error!("Server error: {e:?}"),
-                api_types::ApiResponse::ClientError(e) => error!("invalid request: \"{e}\""),
+                api_types_old::ApiResponse::Ok(api_types_old::auth::LoginResponse { session_id }) => ctx.props().on_login.emit(session_id),
+                api_types_old::ApiResponse::ServerError(e) => error!("Server error: {e:?}"),
+                api_types_old::ApiResponse::ClientError(e) => error!("invalid request: \"{e}\""),
             }
         }
         false

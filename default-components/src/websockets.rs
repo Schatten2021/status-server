@@ -108,7 +108,7 @@ impl server::Component for Websockets {
                             while let Some(Ok(msg)) = receiver.next().await {
                                 match msg {
                                     Message::Text(txt) => {
-                                        let content: api_types::websocket::UpstreamMessage = match serde_json::from_str(txt.as_str()) {
+                                        let content: api_types_old::websocket::UpstreamMessage = match serde_json::from_str(txt.as_str()) {
                                             Ok(v) => v,
                                             Err(e) => {
                                                 error!("received invalid JSON via websocket: {e}");
@@ -117,7 +117,7 @@ impl server::Component for Websockets {
                                         };
                                         match content {
                                             #[cfg(feature = "auth")]
-                                            api_types::websocket::UpstreamMessage::Login(session_id) => {
+                                            api_types_old::websocket::UpstreamMessage::Login(session_id) => {
                                                 let user = match crate::auth::User::from_session_id(Some(session_id), &state) {
                                                     Ok(u) => u,
                                                     Err(e) => {
@@ -128,7 +128,7 @@ impl server::Component for Websockets {
                                                 *socket.user.write().await = user;
                                             }
                                             #[cfg(not(feature="auth"))]
-                                            api_types::websocket::UpstreamMessage::Login(_) => {}
+                                            api_types_old::websocket::UpstreamMessage::Login(_) => {}
                                         }
                                     }
                                     _ => continue,
@@ -148,7 +148,7 @@ impl server::NotificationProvider for Websockets {
         use axum::extract::ws::{Message, Utf8Bytes};
         let is_allowed = self.config.filter.allows(&notification);
         let sockets = self.sockets.clone();
-        let message: Utf8Bytes = match serde_json::to_string(&api_types::websocket::Message::from(notification)) {
+        let message: Utf8Bytes = match serde_json::to_string(&api_types_old::websocket::Message::from(notification)) {
             Ok(v) => v,
             Err(e) => {
                 error!("couldn't serialize notification: {e}");

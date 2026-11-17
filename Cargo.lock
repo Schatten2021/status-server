@@ -2696,10 +2696,23 @@ dependencies = [
  "status-server-email-notification-component",
  "status-server-minecraft-status-component",
  "status-server-website-status-component",
+ "status-server-websockets-component",
  "tokio",
  "toml",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "status-server-api-types"
+version = "1.0.0"
+dependencies = [
+ "bytecode",
+ "jiff",
+ "serde",
+ "status-server-core",
+ "status-server-utils",
+ "toml",
 ]
 
 [[package]]
@@ -2727,7 +2740,6 @@ dependencies = [
  "serde",
  "status-server-core",
  "status-server-utils",
- "tokio",
  "toml",
  "tracing",
 ]
@@ -2788,6 +2800,23 @@ dependencies = [
  "toml",
  "tracing",
  "utils 0.6.0",
+]
+
+[[package]]
+name = "status-server-websockets-component"
+version = "1.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "futures-util",
+ "parking_lot 0.13.0",
+ "serde",
+ "serde_json",
+ "status-server-core",
+ "status-server-utils",
+ "tokio",
+ "toml",
+ "tracing",
 ]
 
 [[package]]

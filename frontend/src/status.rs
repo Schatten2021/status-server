@@ -1,14 +1,14 @@
-use api_types::AttributeValue;
+use api_types_old::AttributeValue;
 use std::collections::HashMap;
-use api_types::websocket::{AttributeChange, Message, MessageReason, OnlineStatusChange};
+use api_types_old::websocket::{AttributeChange, Message, MessageReason, OnlineStatusChange};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Element {
     pub online: bool,
     pub attributes: HashMap<String, AttributeValue>,
 }
-impl From<api_types::State> for Element {
-    fn from(value: api_types::State) -> Self {
+impl From<api_types_old::State> for Element {
+    fn from(value: api_types_old::State) -> Self {
         Self {
             online: value.online,
             attributes: value.attributes,
@@ -19,8 +19,8 @@ pub struct AppState {
     pub data:  HashMap<String, Element>,
     pub session_id: Option<String>
 }
-impl From<api_types::States> for AppState {
-    fn from(value: api_types::States) -> Self {
+impl From<api_types_old::States> for AppState {
+    fn from(value: api_types_old::States) -> Self {
         Self {
             data: value.0.into_iter()
                 .map(|(a, b)| (a, b.into()))

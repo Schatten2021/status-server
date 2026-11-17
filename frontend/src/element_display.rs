@@ -1,6 +1,6 @@
 use bytecode::ByteCode;
 use yew::Html;
-use api_types::AttributeValue;
+use api_types_old::AttributeValue;
 
 #[derive(Debug, Properties, PartialEq)]
 pub struct Props {
