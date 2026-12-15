@@ -48,6 +48,24 @@ impl<T> From<T> for Notification<T> {
         Self::new(value)
     }
 }
+#[cfg(feature = "default-times")]
+pub mod times {
+    //! Default time definitions.
+    #![allow(missing_docs, reason="a lot of these names are self-explanatory.")]
+    #[must_use]
+    pub fn day() -> jiff::SignedDuration {
+        jiff::SignedDuration::from_hours(24)
+    }
+    #[must_use]
+    pub fn hour() -> jiff::SignedDuration {
+        jiff::SignedDuration::from_hours(1)
+    }
+    #[must_use]
+    pub fn minute() -> jiff::SignedDuration {
+        jiff::SignedDuration::from_mins(1)
+    }
+    
+}
 // impl<T> From<Notification<T>> for T {
 //     fn from(value: Notification<T>) -> Self {
 //         value.notification

@@ -1,0 +1,15 @@
+[package]
+name = "status-server-names-component"
+version = "1.0.0"
+edition = "2024"
+
+[dev-dependencies]
+toml.workspace = true
+utilities = { workspace = true, features = ["test-macros"] }
+
+[dependencies]
+base.workspace = true
+serde.workspace = true
+utilities.workspace = true
+
+bytecode.workspace = true

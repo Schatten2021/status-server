@@ -60,6 +60,8 @@ minecraft.workspace = true
 website.workspace = true
 email.workspace = true
 websockets.workspace = true
+api.workspace = true
+names.workspace = true
 
 
 #
@@ -71,7 +73,7 @@ members = [
     "components/api/api-types",
     "components/notifications/email",
     "components/notifications/ntfy",
-    "components/notifications/websockets",
+    "components/notifications/websockets", "components/other/auth", "components/other/names",
     "components/status/minecraft",
     "components/status/website",
     "default-components",
@@ -103,6 +105,7 @@ strfmt = "0.2"
 url = "2"
 serde_json = "1"
 futures-util = "0.3"
+rand = "0.10"
 
 api-types = { version = "4.0.0", path = "components/api/api-types", package = "status-server-api-types", registry = "kellnr" }
 
@@ -112,6 +115,10 @@ minecraft = { version = "1.0.0", path = "components/status/minecraft", package =
 
 email = { version = "1.0.0", path = "components/notifications/email", package = "status-server-email-notification-component", registry = "kellnr" }
 websockets = { version = "1.0.0", path = "components/notifications/websockets", package = "status-server-websockets-component", registry = "kellnr" }
+
+names = { version = "1.0.0", path = "components/other/names", package = "status-server-names-component", registry = "kellnr" }
+auth = { version = "1.0.0", path = "components/other/auth", package = "status-server-auth-component", registry = "kellnr" }
+api = { version = "4.0.0", path = "components/api/api", package = "status-server-api-component", registry = "kellnr" }
 
 # old
 utils = { version = "0.6", registry = "kellnr", features = ["never"] }

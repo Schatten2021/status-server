@@ -2654,8 +2654,10 @@ dependencies = [
  "clap",
  "default-components",
  "server",
+ "status-server-api-component",
  "status-server-email-notification-component",
  "status-server-minecraft-status-component",
+ "status-server-names-component",
  "status-server-website-status-component",
  "status-server-websockets-component",
  "tokio",
@@ -2666,7 +2668,7 @@ dependencies = [
 
 [[package]]
 name = "status-server-api-component"
-version = "1.0.0"
+version = "4.0.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -2676,7 +2678,6 @@ dependencies = [
  "status-server-api-types",
  "status-server-core",
  "status-server-utils",
- "tokio",
  "toml",
  "tracing",
 ]
@@ -2689,6 +2690,23 @@ dependencies = [
  "jiff",
  "serde",
  "status-server-core",
+]
+
+[[package]]
+name = "status-server-auth-component"
+version = "4.0.0"
+dependencies = [
+ "argon2",
+ "bytecode",
+ "jiff",
+ "parking_lot 0.13.0",
+ "rand 0.10.4",
+ "serde",
+ "status-server-core",
+ "status-server-utils",
+ "thiserror 2.0.21",
+ "tracing",
+ "utils 0.6.2",
 ]
 
 [[package]]
@@ -2737,6 +2755,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "status-server-names-component"
+version = "1.0.0"
+dependencies = [
+ "bytecode",
+ "serde",
+ "status-server-core",
+ "status-server-utils",
+ "toml",
+]
+
+[[package]]
 name = "status-server-ntfy-notification-component"
 version = "1.0.0"
 dependencies = [
@@ -2757,6 +2786,7 @@ name = "status-server-utils"
 version = "1.0.0"
 dependencies = [
  "bytecode",
+ "jiff",
  "serde",
  "status-server-core",
  "thiserror 2.0.21",
