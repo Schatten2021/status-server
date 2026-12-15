@@ -2676,6 +2676,7 @@ dependencies = [
  "serde",
  "serde_json",
  "status-server-api-types",
+ "status-server-auth-component",
  "status-server-core",
  "status-server-utils",
  "toml",
@@ -2694,7 +2695,7 @@ dependencies = [
 
 [[package]]
 name = "status-server-auth-component"
-version = "4.0.0"
+version = "1.0.0"
 dependencies = [
  "argon2",
  "bytecode",

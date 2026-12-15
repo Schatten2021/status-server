@@ -1,0 +1,21 @@
+[package]
+name = "status-server-auth-component"
+version = "1.0.0"
+edition = "2024"
+
+[dev-dependencies]
+utilities = { workspace = true, features = ["test-macros"] }
+
+[dependencies]
+base.workspace = true
+serde.workspace = true
+utilities = { workspace = true, features = ["default-times"] }
+tracing.workspace = true
+
+bytecode.workspace = true
+jiff.workspace = true
+utils = { workspace = true, features = ["duration-parsing"] }
+thiserror.workspace = true
+argon2.workspace = true
+rand.workspace = true
+parking_lot.workspace = true
