@@ -18,11 +18,14 @@
 
 #[cfg(feature = "auth")]
 mod auth;
+#[cfg(feature = "auth")]
+pub use auth::User;
 
 #[allow(unused_imports, reason="is usually used when anything other than `filters` are selected.")]
 #[macro_use]
 extern crate tracing;
 
+use std::ops::Deref;
 use std::sync::Arc;
 use axum::body::Body;
 use parking_lot::RwLock;
@@ -63,9 +66,12 @@ impl Default for Config {
     }
 }
 
-struct Filters {
-    attribute_filter: SingleFilter<AttributeIdMatcher>,
-    element_filter: SingleFilter<Box<str>>,
+/// Filter for the API
+pub struct Filters {
+    /// Filters whether an attribute is allowed to be shown or not
+    pub attribute_filter: SingleFilter<AttributeIdMatcher>,
+    /// Filters whether an element is allowed to be shown or not.
+    pub element_filter: SingleFilter<Box<str>>,
 }
 
 /// Provides an API for interacting with the status server.
@@ -77,6 +83,13 @@ struct Filters {
 pub struct Api {
     filters: Arc<RwLock<Filters>>,
     base_route: Arc<RwLock<Box<str>>>,
+}
+impl Api {
+    /// returns a reference to the configured filters
+    #[must_use]
+    pub fn get_filters(&self) -> impl Deref<Target=Filters> {
+        self.filters.read()
+    }
 }
 struct RequestHandler {
     filters: Arc<RwLock<Filters>>,
@@ -217,13 +230,12 @@ mod handles {
     use axum::extract::Request;
     use parking_lot::RwLock;
     use base::Handle;
-    use utilities::filter::Filter;
     use crate::Filters;
     
     pub fn index() -> (u16, String) {
         ok!("Welcome to the API!")
     }
-    
+
     #[cfg(not(feature = "auth"))]
     pub async fn current(request: Request, state: &Handle, filters: &Arc<RwLock<Filters>>) -> (u16, String) {
         let filters = filters.read();
@@ -241,13 +253,13 @@ mod handles {
             .collect::<HashMap<_, _>>()
         ))
     }
-    
+
     #[cfg(feature = "auth")]
     pub async fn current(request: Request, handle: &Handle, filters: &Arc<RwLock<Filters>>) -> (u16, String) {
         use axum::extract::{Json, FromRequest};
         use crate::auth::User;
         let user = match Json::from_request(request, &()).await {
-            Ok(Json(api_types::auth::Authentication { session_id })) => User::load(&session_id, handle),
+            Ok(Json(api_types::auth::Authentication { session_id })) => User::try_logged_in(&session_id, handle),
             Err(e) => {
                 trace!("invalid JSON: {e}");
                 User::ANONYMOUS

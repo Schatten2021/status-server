@@ -10,6 +10,7 @@ const fn deny_all<T>() -> SingleFilter<T> {
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
+#[must_use]
 pub struct ApiFilter {
     #[serde(alias="element", default="deny_all")]
     pub elements: SingleFilter<Box<str>>,
@@ -29,6 +30,7 @@ impl Default for ApiFilter {
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
+#[must_use]
 struct AuthAttributes {
     #[serde(default)]
     pub filter: ApiFilter,
@@ -36,6 +38,7 @@ struct AuthAttributes {
     pub admin: bool,
 }
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct User {
     // pub anonymous: bool,
     pub admin: bool,
@@ -54,13 +57,8 @@ impl User  {
         filter: ApiFilter::DENY_ALL,
         role_filters: vec![],
     };
-    pub fn load(session_id: &str, handle: &base::Handle) -> Self {
-        let Some(auth) = handle.get_component::<auth::Auth>() else {
-            return Self::ANONYMOUS;
-        };
-        let Some(user) = Self::get(session_id, &auth) else {
-            return Self::ANONYMOUS;
-        };
+
+    pub fn load(user: &Arc<auth::User>, auth: &auth::Auth) -> Self {
         let (mut is_admin, filter) = match Self::get_attributes(&user.attributes) {
             None => (false, ApiFilter::DENY_ALL),
             Some(AuthAttributes { filter, admin }) => (admin, filter),
@@ -80,9 +78,11 @@ impl User  {
             role_filters,
         }
     }
-    fn get<'a>(session_id: &str, auth: &'a auth::Auth) -> Option<&'a Arc<auth::User>> {
-        let user_id = auth.user_id_from_session(session_id)?;
-        auth.get_user(&user_id)
+    pub fn try_logged_in(session_id: &str, handle: &base::Handle) -> Self {
+        let Some(auth) = handle.get_component::<auth::Auth>() else { return Self::ANONYMOUS; };
+        let Some(user_id) = auth.user_id_from_session(session_id) else { return Self::ANONYMOUS; };
+        let Some(user) = auth.get_user(&user_id) else { return Self::ANONYMOUS; };
+        Self::load(user, &auth)
     }
     fn get_attributes(map: &HashMap<AttributeId, ByteCode>) -> Option<AuthAttributes> {
         let attr = map.get("api")?;
@@ -94,11 +94,13 @@ impl User  {
             }
         }
     }
+    #[must_use]
     pub fn allows_element(&self, element_id: &str) -> bool {
         self.admin ||
             self.filter.elements.allows(element_id) ||
             self.role_filters.iter().any(|f| f.elements.allows(element_id))
     }
+    #[must_use]
     pub fn allows_attribute(&self, attribute_id: &str) -> bool {
         self.admin ||
             self.filter.attributes.allows(attribute_id) ||

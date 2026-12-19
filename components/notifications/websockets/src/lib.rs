@@ -16,6 +16,9 @@
 #![cfg_attr(not(debug_assertions), deny(clippy::undocumented_unsafe_blocks))]
 #![cfg_attr(debug_assertions, warn(clippy::undocumented_unsafe_blocks))]
 
+#[cfg(feature = "auth")]
+mod auth;
+
 #[allow(unused_imports, reason="is usually used when anything other than `filters` are selected.")]
 #[macro_use]
 extern crate tracing;
@@ -34,10 +37,7 @@ use tokio::sync::{
 };
 use base::{Handle, InitHandle, Notification};
 use utilities::filter::Filter;
-use axum::extract::ws::{
-    WebSocket as AxumWS,
-    Message as WsMessage,
-};
+use axum::extract::ws::{WebSocket as AxumWS, Message as WsMessage, Message};
 use axum::response::{IntoResponse, Response};
 use futures_util::{SinkExt, StreamExt};
 
@@ -80,16 +80,20 @@ pub struct Websockets {
 struct Socket {
     ws: Mutex<SplitSink<AxumWS, WsMessage>>,
     connected: AtomicBool,
-    // TODO: auth
+    #[cfg(feature = "auth")]
+    user: RwLock<auth::WebsocketUser>
 }
 type SocketList = Arc<AsyncRwLock<Vec<Arc<Socket>>>>;
 struct NotificationProvider {
     sockets: SocketList,
     filter: Arc<RwLock<Filter>>,
+    #[cfg(any(feature = "api", feature = "auth"))]
+    handle: Handle,
 }
 struct RequestHandler {
     sockets: SocketList,
     routes: Arc<RwLock<HashSet<Box<str>>>>,
+    handle: Handle,
 }
 impl base::Component for Websockets {
     const ID: &'static str = "sockets";
@@ -110,15 +114,18 @@ impl base::Component for Websockets {
 
     type InitializationError = !;
 
-    fn init(&mut self, init_handle: InitHandle, _handle: Handle) -> Result<(), Self::InitializationError> {
+    fn init(&mut self, init_handle: InitHandle, handle: Handle) -> Result<(), Self::InitializationError> {
         let sockets = Arc::new(AsyncRwLock::new(Vec::new()));
         init_handle.add_notification_provider(NotificationProvider {
             sockets: sockets.clone(),
             filter: self.filter.clone(),
+            #[cfg(any(feature="api", feature="auth"))]
+            handle: handle.clone(),
         });
         init_handle.add_request_handler(RequestHandler {
             sockets: sockets.clone(),
             routes: self.paths.clone(),
+            handle,
         });
         tokio::spawn(socket_cleanup(sockets));
         Ok(())
@@ -142,7 +149,16 @@ impl base::NotificationProvider for NotificationProvider {
         let filter = self.filter.clone();
         let allowed = filter.read().allows(&notification);
 
-        let notif = Message::from(notification);
+        #[cfg(feature = "api")]
+        if let Some(api) = self.handle.get_component::<api::Api>() {
+            let filter = api.get_filters();
+            if !filter.element_filter.allows(&notification.element_id) ||
+                !filter.attribute_filter.allows(&*notification.attribute_id) {
+                return;
+            }
+        }
+
+        let notif = Message::from(notification.clone());
         let bytes = match serde_json::to_string(&notif) {
             Ok(v) => v,
             Err(e) => {
@@ -154,9 +170,15 @@ impl base::NotificationProvider for NotificationProvider {
         trace!("sending {message:?} to websockets");
 
         tokio::spawn(async move {
+            let notification = notification;
             let lock = sockets.read().await;
             for socket in &*lock {
-                // TODO: check auth
+                let mut allowed = allowed;
+                #[cfg(feature = "auth")]
+                {
+                    let user = socket.user.read();
+                    allowed |= user.allows(&notification);
+                }
                 if !allowed {
                     continue;
                 }
@@ -181,23 +203,59 @@ impl base::RequestHandler for RequestHandler {
         match WebSocketUpgrade::from_request(request, &()).await {
             Ok(upgrade) => {
                 let sockets = self.sockets.clone();
+                let handle = self.handle.clone();
                 upgrade.on_upgrade(move |socket| async move {
-                    let (sender, mut receiver) = socket.split();
+                    let (sender, receiver) = socket.split();
                     let socket = Arc::new(Socket {
                         ws: Mutex::new(sender),
                         connected: AtomicBool::new(true),
-                        // TODO: Add auth support
+                        #[cfg(feature = "auth")]
+                        user: RwLock::new(auth::WebsocketUser::ANONYMOUS),
                     });
-                    sockets.write().await.push(socket);
-                    // TODO: add auth support
-                    let _ = receiver;
+                    sockets.write().await.push(socket.clone());
+                    tokio::spawn(handle_downstream(socket, receiver, handle));
                 })
             },
             Err(e) => e.into_response(),
         }
     }
 }
-
+#[cfg(feature = "auth")]
+async fn handle_downstream(socket: Arc<Socket>, mut receiver: futures_util::stream::SplitStream<axum::extract::ws::WebSocket>, handle: Handle) {
+    use api_types::websocket::UpstreamMessage;
+    #[cfg(not(any(feature = "auth")))]
+    return; // short path if no incoming messages are expected.
+    #[cfg(feature = "auth")]
+    while let Some(Ok(msg)) = receiver.next().await {
+        match msg {
+            Message::Text(txt) => {
+                let content: UpstreamMessage = match serde_json::from_str(txt.as_str()) {
+                    Ok(v) => v,
+                    Err(e) => {
+                        error!("received invalid JSON via websocket: {e}");
+                        continue;
+                    }
+                };
+                match content {
+                    #[cfg(feature = "auth")]
+                    UpstreamMessage::Login(session_id) => {
+                        let user = auth::WebsocketUser::load(&session_id, &handle);
+                        *socket.user.write() = user;
+                    },
+                    #[cfg(not(any(feature="auth")))]
+                    msg => {
+                        trace!("feature not enabled for message {msg:?}");
+                        continue;
+                    }
+                }
+            }
+            v => {
+                trace!("received invalid WebSocket message: {v:?}");
+                continue;
+            }
+        }
+    }
+}
 
 async fn socket_cleanup(ws: SocketList) -> ! {
     let mut ticker = tokio::time::interval(std::time::Duration::from_hours(1));
