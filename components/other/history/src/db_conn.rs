@@ -36,6 +36,7 @@ pub struct DbConfig {
     pub attribute_lookup_table: Box<str>,
     /// The table for the changes
     #[serde(default="defaults::attribute_change_table")]
+    #[serde(alias="attribute_changes_table")]
     pub attribute_change_table: Box<str>,
 }
 impl Default for DbConfig {
@@ -287,4 +288,47 @@ pub enum RetrieveHistoryError {
     /// An entry contained invalid JSON.
     #[error("corrupted entry: {0}")]
     CorruptedEntry(#[from] serde_json::Error)
+}
+
+#[cfg(test)]
+mod test {
+    use toml::toml;
+    use super::*;
+    use utilities::parse_test;
+
+    parse_test!(empty(DbConfig): toml::Table::new() => DbConfig {
+        path: defaults::path(),
+        element_lookup_table: defaults::element_lookup_table(),
+        attribute_lookup_table: defaults::attribute_lookup_table(),
+        attribute_change_table: defaults::attribute_change_table(),
+    });
+    parse_test!(with_path(DbConfig): toml!{
+        path = "db.sqlite3"
+    } => DbConfig {
+        path: "db.sqlite3".into(),
+        element_lookup_table: defaults::element_lookup_table(),
+        attribute_lookup_table: defaults::attribute_lookup_table(),
+        attribute_change_table: defaults::attribute_change_table(),
+    });
+    parse_test!(full_db_config(DbConfig): toml!{
+        element_lookup_table = "element"
+        attribute_lookup_table = "attribute"
+        attribute_changes_table = "attribute-change"
+    } => DbConfig {
+        path: defaults::path(),
+        element_lookup_table: "element".into(),
+        attribute_lookup_table: "attribute".into(),
+        attribute_change_table: "attribute-change".into(),
+    });
+    parse_test!(full(DbConfig): toml!{
+        path = "db.sqlite3"
+        element_lookup_table = "element"
+        attribute_lookup_table = "attribute"
+        attribute_changes_table = "attribute-change"
+    } => DbConfig {
+        path: "db.sqlite3".into(),
+        element_lookup_table: "element".into(),
+        attribute_lookup_table: "attribute".into(),
+        attribute_change_table: "attribute-change".into(),
+    });
 }

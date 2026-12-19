@@ -49,8 +49,10 @@ pub type GlobalHistory = HashMap<Box<str>, ElementHistory>;
 #[derive(Clone, Default, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub struct Config {
     /// configuration for the database.
+    #[serde(default)]
     pub db: DbConfig,
     /// filters to apply to incoming changes.
+    #[serde(default)]
     pub filter: Filter,
 }
 
@@ -116,4 +118,38 @@ impl History {
     pub fn global_history(&self) -> Result<GlobalHistory, RetrieveHistoryError> {
         self.connection.all_histories()
     }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+    use toml::toml;
+    use utilities::filter::{FilterPriority, SingleFilter};
+    use utilities::parse_test;
+    parse_test!(empty(Config): toml::Table::new() => Config {
+        db: DbConfig::default(),
+        filter: Filter::default(),
+    });
+    parse_test!(with_db(Config): toml!{
+        db.path = "db.sqlite3"
+    } => Config {
+        db: DbConfig {
+            path: "db.sqlite3".into(),
+            ..Default::default()
+        },
+        filter: Filter::default()
+    });
+    parse_test!(with_filter(Config): toml!{
+        filter.elements.allow = ["foo"]
+    } => Config {
+        db: DbConfig::default(),
+        filter: Filter {
+            element: SingleFilter {
+                whitelist: vec!["foo".into()],
+                blacklist: vec![],
+                priority: FilterPriority::default(),
+            },
+            attributes: SingleFilter::default(),
+        }
+    });
 }
