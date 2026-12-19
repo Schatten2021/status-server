@@ -83,7 +83,7 @@ impl Auth {
         session_lock.insert(session_id.clone(), user_id.clone());
         Ok(Some(session_id))
     }
-    pub fn user_id_from_session(&self, session_id: &SessionId) -> Option<UserId> {
+    pub fn user_id_from_session(&self, session_id: &str) -> Option<UserId> {
         self.sessions.read().get(session_id).cloned()
     }
     pub fn get_user(&self, user: &str) -> Option<&Arc<User>> {

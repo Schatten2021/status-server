@@ -281,9 +281,8 @@ mod test {
             email: Some("foo@example.com".to_string()),
             call: Some("+1234556789".to_string()),
             filter: Filter {
-                component: SingleFilter::default(),
-                entity: SingleFilter::default(),
-                state_changes: SingleFilter {
+                element: SingleFilter::default(),
+                attributes: SingleFilter {
                     whitelist: vec![],
                     blacklist: vec![],
                     priority: FilterPriority::Blacklist,

@@ -239,9 +239,8 @@ mod test {
             "/socket".to_string(),
         ]),
         filter: Filter {
-            component: SingleFilter::default(),
-            entity: SingleFilter::default(),
-            state_changes: SingleFilter {
+            element: SingleFilter::default(),
+            attributes: SingleFilter {
                 whitelist: vec![],
                 blacklist: vec![StateChange::AttributeChange(AttributeChange {
                     id: Some(AttributeIdMatcher {
@@ -261,9 +260,8 @@ mod test {
     } => utilities::config::Notification::new(Config {
         paths: HashSet::from(["/tmp".to_string(), "/tmp/ws".to_string()]),
         filter: Filter {
-            component: SingleFilter::default(),
-            entity: SingleFilter::default(),
-            state_changes: SingleFilter {
+            element: SingleFilter::default(),
+            attributes: SingleFilter {
                 whitelist: vec![],
                 blacklist: vec![StateChange::AttributeChange(AttributeChange {
                     id: Some(AttributeIdMatcher {

@@ -262,20 +262,18 @@ mod test {
                 Subscriber::Custom {
                     email: "test@example.com".to_string(),
                     filter: Filter {
-                        component: SingleFilter::default(),
-                        entity: SingleFilter {
+                        element: SingleFilter {
                             whitelist: vec![],
                             blacklist: vec!["bar".to_string().into_boxed_str()],
                             priority: FilterPriority::Whitelist,
                         },
-                        state_changes: SingleFilter::default(),
+                        attributes: SingleFilter::default(),
                     }
                 }
             ],
             filter: Filter {
-                component: SingleFilter::default(),
-                entity: SingleFilter::default(),
-                state_changes: SingleFilter {
+                element: SingleFilter::default(),
+                attributes: SingleFilter {
                     whitelist: vec![StateChange::OnlineStateChange(OnlineStateChange::Offline)],
                     blacklist: vec![],
                     priority: FilterPriority::Blacklist
@@ -299,9 +297,8 @@ mod test {
         #[test]
         fn allows() {
             let filter = Filter {
-                component: SingleFilter::default(),
-                entity: SingleFilter::default(),
-                state_changes: SingleFilter {
+                element: SingleFilter::default(),
+                attributes: SingleFilter {
                     whitelist: vec![StateChange::OnlineStateChange(OnlineStateChange::Offline)],
                     blacklist: vec![],
                     priority: FilterPriority::Blacklist,

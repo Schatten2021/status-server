@@ -12,16 +12,11 @@ const fn always() -> bool { true }
 ///
 /// Allows filtering for different components, entities & messages, down to the id of a changed attribute.
 pub struct Filter {
-    #[serde(alias="components", alias="component-id", alias="component_id", alias="source", alias="source-id", alias="source_id")]
-    #[serde(default)]
-    /// [`SingleFilter`] filtering the id of the component that caused the [`Notification`].
-    pub component: SingleFilter<Box<str>>,
-
     #[serde(default)]
     #[serde(alias="entities", alias="entity-id", alias="entity_id",
         alias="element", alias="elements", alias="element-id", alias="element_id")]
     /// [`SingleFilter`] filtering the id of the target entity of the [`Notification`].
-    pub entity: SingleFilter<Box<str>>,
+    pub element: SingleFilter<Box<str>>,
 
     #[serde(alias="state-change",
         alias="state", alias="states",
@@ -29,15 +24,25 @@ pub struct Filter {
         alias="change", alias="changes")]
     #[serde(default)]
     /// [`SingleFilter`] filtering the state changes.
-    pub state_changes: SingleFilter<StateChange>,
+    pub attributes: SingleFilter<StateChange>,
 }
 impl Filter {
     /// whether the filter allows the given message.
     #[must_use]
     pub fn allows(&self, message: &Notification) -> bool {
-        self.entity.allows(&message.element_id) &&
-            self.state_changes.allows(message)
+        self.element.allows(&message.element_id) &&
+            self.attributes.allows(message)
     }
+    /// Filter that allows everything.
+    pub const ALLOW_ALL: Self = Self {
+        element: SingleFilter::ALLOW_ALL,
+        attributes: SingleFilter::ALLOW_ALL,
+    };
+    /// Filter that denies everything.
+    pub const DENY_ALL: Self = Self {
+        element: SingleFilter::DENY_ALL,
+        attributes: SingleFilter::DENY_ALL,
+    };
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
@@ -80,12 +85,40 @@ pub enum FilterPriority {
 }
 impl<T> Default for SingleFilter<T> {
     fn default() -> Self {
-        Self {
-            whitelist: Vec::new(),
-            blacklist: Vec::new(),
-            priority: FilterPriority::Whitelist,
+        Self::ALLOW_ALL
+    }
+}
+impl<Item> SingleFilter<Item> {
+    /// checks whether the filter allows the given input.
+    pub fn allows<V: ?Sized>(&self, input: &V) -> bool
+    where Item: Filtering<V> {
+        match self.priority {
+            FilterPriority::Whitelist => self.whitelisted(input) || !self.blacklisted(input),
+            FilterPriority::Blacklist => self.whitelisted(input) && !self.blacklisted(input)
         }
     }
+    /// checks whether the input is whitelisted
+    pub fn whitelisted<V: ?Sized>(&self, input: &V) -> bool
+    where Item: Filtering<V> {
+        self.whitelist.iter().any(|f| f.matches(input))
+    }
+    /// checks whether the input is blacklisted
+    pub fn blacklisted<V: ?Sized>(&self, input: &V) -> bool
+    where Item: Filtering<V> {
+        self.blacklist.iter().any(|f| f.matches(input))
+    }
+    /// Filter that allows everything.
+    pub const ALLOW_ALL: Self = Self {
+        whitelist: vec![],
+        blacklist: vec![],
+        priority: FilterPriority::Whitelist,
+    };
+    /// Filter that denies everything.
+    pub const DENY_ALL: Self = Self {
+        whitelist: vec![],
+        blacklist: vec![],
+        priority: FilterPriority::Blacklist,
+    };
 }
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all="snake_case")]
@@ -153,27 +186,6 @@ pub enum AttributeEvent {
     /// Match the deletion of an attribute.
     Delete,
 }
-impl<Item> SingleFilter<Item> {
-    /// checks whether the filter allows the given input.
-    pub fn allows<V: ?Sized>(&self, input: &V) -> bool
-    where Item: Filtering<V> {
-        match self.priority {
-            FilterPriority::Whitelist => self.whitelisted(input) || !self.blacklisted(input),
-            FilterPriority::Blacklist => self.whitelisted(input) && !self.blacklisted(input)
-        }
-    }
-    /// checks whether the input is whitelisted
-    pub fn whitelisted<V: ?Sized>(&self, input: &V) -> bool
-    where Item: Filtering<V> {
-        self.whitelist.iter().any(|f| f.matches(input))
-    }
-    /// checks whether the input is blacklisted
-    pub fn blacklisted<V: ?Sized>(&self, input: &V) -> bool
-    where Item: Filtering<V> {
-        self.blacklist.iter().any(|f| f.matches(input))
-    }
-
-}
 /// Helper trait for usage with [`SingleFilter`].
 ///
 /// Implemented by default for types that implement [`Eq`].
@@ -194,6 +206,11 @@ impl Filtering<Arc<str>> for Box<str> {
 impl Filtering<str> for String {
     fn matches(&self, value: &str) -> bool {
         self == value
+    }
+}
+impl Filtering<str> for Box<str> {
+    fn matches(&self, value: &str) -> bool {
+        &**self == value
     }
 }
 impl Filtering<Status> for OnlineStateChange {
@@ -300,52 +317,31 @@ mod test {
         mod parse {
             use super::*;
             parse_test!(empty(Filter): toml::Table::new() => Filter {
-                component: SingleFilter::default(),
-                entity: SingleFilter::default(),
-                state_changes: SingleFilter::default(),
-            });
-            parse_test!(component(Filter): toml!{
-                component.allow = ["foo"]
-                component.deny = ["bar"]
-                component.default = "deny"
-            } => Filter {
-                component: SingleFilter {
-                    whitelist: vec!["foo".to_string().into_boxed_str()],
-                    blacklist: vec!["bar".to_string().into_boxed_str()],
-                    priority: FilterPriority::Blacklist
-                },
-                entity: SingleFilter::default(),
-                state_changes: SingleFilter::default(),
+                element: SingleFilter::default(),
+                attributes: SingleFilter::default(),
             });
             parse_test!(entity(Filter): toml!{
                 entity.allow = ["foo"]
                 entity.deny = ["bar"]
                 entity.default = "deny"
             } => Filter {
-                component: SingleFilter::default(),
-                entity: SingleFilter {
+                element: SingleFilter {
                     whitelist: vec!["foo".to_string().into_boxed_str()],
                     blacklist: vec!["bar".to_string().into_boxed_str()],
                     priority: FilterPriority::Blacklist
                 },
-                state_changes: SingleFilter::default(),
+                attributes: SingleFilter::default(),
             });
             parse_test!(mixed(Filter): toml!{
-                component.allow = ["foo"]
                 entity.deny = ["bar"]
                 state.default = "deny"
             } => Filter {
-                component: SingleFilter {
-                    whitelist: vec!["foo".to_string().into_boxed_str()],
-                    blacklist: vec![],
-                    priority: FilterPriority::Whitelist,
-                },
-                entity: SingleFilter {
+                element: SingleFilter {
                     whitelist: vec![],
                     blacklist: vec!["bar".to_string().into_boxed_str()],
                     priority: FilterPriority::Whitelist,
                 },
-                state_changes: SingleFilter {
+                attributes: SingleFilter {
                     whitelist: vec![],
                     blacklist: vec![],
                     priority: FilterPriority::Blacklist,

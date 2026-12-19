@@ -5,7 +5,9 @@ use bytecode::ByteCode;
 use crate::{RoleId, UserId};
 
 mod data_map_serialization {
-    use super::*;
+    use std::collections::HashMap;
+    use bytecode::ByteCode;
+
     pub fn serialize<S: serde::Serializer>(this: &HashMap<Box<str>, ByteCode>, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeMap;
         let mut seq = serializer.serialize_map(Some(this.len()))?;
@@ -94,7 +96,7 @@ impl From<ConfigRole> for (RoleId, Arc<crate::component::Role>) {
             Arc::from(name), 
             Arc::new(crate::component::Role { 
                 attributes: attributes.into_iter()
-                    .map(|(k, v)| (k.into(), v.into()))
+                    .map(|(k, v)| (k.into(), v))
                     .collect() 
             })
         )
