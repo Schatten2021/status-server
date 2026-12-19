@@ -2629,6 +2629,7 @@ dependencies = [
  "status-server-api-types",
  "status-server-auth-component",
  "status-server-core",
+ "status-server-history-component",
  "status-server-utils",
  "toml",
  "tracing",

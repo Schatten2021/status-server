@@ -101,8 +101,9 @@ impl base::RequestHandler for RequestHandler {
             "" | "/" | "/current"
         ) || (cfg!(feature = "auth") && matches!(path,
             "/login" // TODO: more auth rules
+        )) || (cfg!(feature = "history") && matches!(path,
+            "/history/attribute" | "/history/element" | "/history"
         ))
-        // TODO: Auth & history
     }
 
     async fn handle(&self, request: axum::extract::Request) -> axum::response::Response {
@@ -113,6 +114,12 @@ impl base::RequestHandler for RequestHandler {
             "/current" => handles::current(request, &self.handle, &self.filters).await,
             #[cfg(feature = "auth")]
             "/login" => handles::login(request, self.handle.clone()).await,
+            #[cfg(feature = "history")]
+            "/history" => handles::history::all(request, &self.handle, &self.filters).await,
+            #[cfg(feature = "history")]
+            "/history/element" => handles::history::element(request, &self.handle, &self.filters).await,
+            #[cfg(feature = "history")]
+            "/history/attribute" => handles::history::attribute(request, &self.handle, &self.filters).await,
             _ => todo!(),
         };
         axum::response::Response::builder()
@@ -129,7 +136,7 @@ impl RequestHandler {
     fn trim_prefix<'a>(&self, path: &'a str) -> &'a str {
         let route_lock = self.route.read();
         let prefix = route_lock.trim_matches('/');
-        &path[prefix.len()..]
+        path[prefix.len()..].trim_suffix('/')
     }
 }
 
@@ -181,6 +188,7 @@ mod handles {
     use std::collections::HashMap;
     use std::sync::Arc;
     use axum::extract::Request;
+    use bytecode::ByteCode;
     use parking_lot::RwLock;
     use base::Handle;
     use crate::ApiFilter;
@@ -189,28 +197,35 @@ mod handles {
         ok!("Welcome to the API!")
     }
 
-    #[cfg(not(feature = "auth"))]
-    pub async fn current(request: Request, state: &Handle, filters: &Arc<RwLock<ApiFilter>>) -> (u16, String) {
-        let filters = filters.read();
-        ok!(api_types::States(state.all_elements()
-            .into_iter()
-            .filter(|(id, _)| filters.elements.allows(id))
-            .map(|(id, state)| {
-                (id, api_types::State(state.attribute_value_map()
-                    .into_iter()
-                    .filter(|(id, _)| filters.attributes.allows(&**id))
-                    .map(|(id, val)| (id, (*val).clone()))
-                    .collect())
-                )
-            })
-            .collect::<HashMap<_, _>>()
-        ))
-    }
+    // #[cfg(not(feature = "auth"))]
+    // #[expect(clippy::unused_async, reason="the alternative version is async.")]
+    // pub async fn current(request: Request, state: &Handle, filters: &Arc<RwLock<ApiFilter>>) -> (u16, String) {
+    //     let filters = filters.read();
+    //     ok!(api_types::States(state.all_elements()
+    //         .into_iter()
+    //         .filter(|(id, _)| filters.elements.allows(id))
+    //         .map(|(id, state)| {
+    //             (id, api_types::State(state.attribute_value_map()
+    //                 .into_iter()
+    //                 .filter(|(id, _)| filters.attributes.allows(&**id))
+    //                 .map(|(id, val)| (id, (*val).clone()))
+    //                 .collect())
+    //             )
+    //         })
+    //         .collect::<HashMap<_, _>>()
+    //     ))
+    // }
 
-    #[cfg(feature = "auth")]
+    // #[cfg(feature = "auth")]
+    #[cfg_attr(not(feature="auth"), expect(clippy::unused_async, reason="with auth this becomes async."))]
     pub async fn current(request: Request, handle: &Handle, filters: &Arc<RwLock<ApiFilter>>) -> (u16, String) {
+        #[cfg(not(feature = "auth"))]
+        let _ = request;
+        #[cfg(feature = "auth")]
         use axum::extract::{Json, FromRequest};
+        #[cfg(feature = "auth")]
         use crate::auth::User;
+        #[cfg(feature = "auth")]
         let user = match Json::from_request(request, &()).await {
             Ok(Json(api_types::auth::Authentication { session_id })) => User::load_from_session(&session_id, handle),
             Err(e) => {
@@ -219,13 +234,26 @@ mod handles {
             }
         };
         let filters = filters.read();
+
+        #[cfg(not(feature = "auth"))]
+        let elem_filter = |(id, _): &(Box<str>, Arc<base::Element>)| filters.elements.allows(id);
+        #[cfg(feature = "auth")]
+        let elem_filter = |(id, _): &(Box<str>, Arc<base::Element>)| filters.elements.allows(id) ||
+            user.filter.elements.allows(id);
+
+        #[cfg(not(feature = "auth"))]
+        let attr_filter = |(id, _): &(Box<str>, Arc<ByteCode>)| filters.attributes.allows(&**id);
+        #[cfg(feature = "auth")]
+        let attr_filter = |(id, _): &(Box<str>, Arc<ByteCode>)| filters.attributes.allows(&**id) ||
+            user.filter.elements.allows(&**id);
+
         ok!(api_types::States(handle.all_elements()
             .into_iter()
-            .filter(|(id, _)| filters.elements.allows(id) || user.allows_element(id))
+            .filter(elem_filter)
             .map(|(id, state)| {
                 (id, api_types::State(state.attribute_value_map()
                     .into_iter()
-                    .filter(|(id, _)| filters.attributes.allows(&**id) || user.allows_attribute(id))
+                    .filter(attr_filter)
                     .map(|(id, val)| (id, (*val).clone()))
                     .collect())
                 )
@@ -247,6 +275,154 @@ mod handles {
             Ok(Some(id)) => ok!(api_types::auth::LoginResponse { session_id: id.to_string() }),
             Ok(None) => err!(401, "invalid username/password"),
             Err(e) => exception!("auth.internal", e),
+        }
+    }
+
+    #[cfg(feature = "history")]
+    pub(crate) mod history {
+        use std::collections::HashMap;
+        use std::sync::Arc;
+        use axum::extract::{FromRequest, Request};
+        use axum::Json;
+        use parking_lot::RwLock;
+        use api_types::history::{AttributeHistory, AttributeHistoryElement, ElementHistory, GlobalHistory};
+        use base::Handle;
+        use history::HistoryEntry;
+        use crate::ApiFilter;
+        #[cfg(feature = "auth")]
+        use crate::User;
+
+        fn convert_attr_history((id, val): (Box<str>, history::AttributeHistory)) -> (Box<str>, AttributeHistory) {
+            (id, AttributeHistory(val.into_iter()
+                .map(|HistoryEntry { timestamp, value }| AttributeHistoryElement { timestamp, new_value: value })
+                .collect()))
+        }
+
+        #[cfg_attr(not(feature = "auth"), expect(clippy::unused_async, reason="this becomes async with the `auth` feature."))]
+        pub async fn all(request: Request, handle: &Handle, filters: &Arc<RwLock<ApiFilter>>) -> (u16, String) {
+            #[cfg(not(feature = "auth"))]
+            let _ = request;
+            #[cfg(feature = "auth")]
+            let user = match Json::from_request(request, &()).await {
+                Ok(Json(api_types::auth::Authentication { session_id })) => User::load_from_session(&session_id, handle),
+                Err(e) => {
+                    trace!("invalid JSON: {e}");
+                    User::ANONYMOUS
+                }
+            };
+            let Some(history) = handle.get_component::<history::History>() else {
+                return err!(404, "history not enabled");
+            };
+            let history = match history.global_history() {
+                Ok(v) => v,
+                Err(e) => {
+                    error!("error retrieving history: {e}");
+                    return exception!("history.internal", e);
+                }
+            };
+            let filters = filters.read();
+
+            #[cfg(not(feature = "auth"))]
+            let elem_filter = |(id, _): &(Box<str>, history::ElementHistory)| filters.elements.allows(&**id);
+            #[cfg(feature = "auth")]
+            let elem_filter = |(id, _): &(Box<str>, history::ElementHistory)| filters.elements.allows(id) ||
+                user.filter.elements.allows(id);
+
+            #[cfg(not(feature = "auth"))]
+            let attr_filter = |(id, _): &(Box<str>, history::AttributeHistory)| filters.attributes.allows(&**id);
+            #[cfg(feature = "auth")]
+            let attr_filter = |(id, _): &(Box<str>, history::AttributeHistory)| filters.attributes.allows(&**id) ||
+                user.filter.elements.allows(&**id);
+            let val = GlobalHistory(history.into_iter()
+                .filter(elem_filter)
+                .map(|(element_id, element)| (element_id, ElementHistory(element.into_iter()
+                    .filter(attr_filter)
+                    .map(convert_attr_history)
+                    .collect())))
+                .collect());
+            ok!(val)
+        }
+        pub async fn element(request: Request, handle: &Handle, filters: &Arc<RwLock<ApiFilter>>) -> (u16, String) {
+            let Json(api_types::history::ElementHistoryRequest { element_id, session_id }) = match Json::from_request(request, &()).await {
+                Ok(v) => v,
+                Err(e) => {
+                    trace!("invalid requst: {e}");
+                    return err!(400, "invalid json.")
+                },
+            };
+            #[cfg(not(feature = "auth"))]
+            let _ = session_id;
+            #[cfg(feature = "auth")]
+            let user = session_id.map_or_default(|id| User::load_from_session(&id, handle));
+
+            let filters = filters.read();
+            let Some(history) = handle.get_component::<history::History>() else {
+                return err!(404, "history not enabled");
+            };
+            #[cfg(not(feature = "auth"))]
+            let is_allowed = filters.elements.allows(&*element_id);
+            #[cfg(feature = "auth")]
+            let is_allowed = filters.elements.allows(&*element_id) ||
+                user.allows_element(&element_id);
+            if !is_allowed { return ok!(ElementHistory(HashMap::new())) }
+            let history = match history.element_history(&element_id) {
+                Ok(v) => v,
+                Err(e) => {
+                    error!("error retrieving history for element: {e}");
+                    return exception!("history.internal", e)
+                }
+            };
+            #[cfg(not(feature = "auth"))]
+            let attribute_filter = |(attr_id, _): &(Box<str>, _)| filters.attributes.allows(&**attr_id);
+            #[cfg(feature = "auth")]
+            let attribute_filter = |(attr_id, _): &(Box<str>, _)| filters.attributes.allows(&**attr_id) ||
+                user.allows_attribute(attr_id);
+            let val = history.into_iter()
+                .filter(attribute_filter)
+                .map(convert_attr_history)
+                .collect();
+            ok!(ElementHistory(val))
+        }
+        pub async fn attribute(request: Request, handle: &Handle, filters: &Arc<RwLock<ApiFilter>>) -> (u16, String) {
+            let Json(api_types::history::AttributeHistoryRequest { element_id, attribute_id, session_id }) = match Json::from_request(request, &()).await {
+                Ok(v) => v,
+                Err(e) => {
+                    trace!("invalid requst: {e}");
+                    return err!(400, "invalid json.")
+                },
+            };
+            #[cfg(not(feature = "auth"))]
+            let _ = session_id;
+            #[cfg(feature = "auth")]
+            let user = session_id.map_or_default(|id| User::load_from_session(&id, handle));
+
+            let filters = filters.read();
+            let Some(history) = handle.get_component::<history::History>() else {
+                return err!(404, "history not enabled");
+            };
+            #[cfg(not(feature = "auth"))]
+            let is_allowed = filters.elements.allows(&*element_id) &&
+                filters.attributes.allows(&*attribute_id);
+            #[cfg(feature = "auth")]
+            let is_allowed = (
+                filters.elements.allows(&*element_id) ||
+                    user.allows_element(&element_id)
+            ) && (
+                filters.elements.allows(&*attribute_id) ||
+                    user.allows_attribute(&attribute_id)
+            );
+            if !is_allowed { return ok!(ElementHistory(HashMap::new())) }
+            let history = match history.attribute_history(&element_id, &attribute_id) {
+                Ok(v) => v,
+                Err(e) => {
+                    error!("error retrieving history for element: {e}");
+                    return exception!("history.internal", e)
+                }
+            };
+            let val = AttributeHistory(history.into_iter()
+                .map(|HistoryEntry { timestamp, value }| AttributeHistoryElement { timestamp, new_value: value })
+                .collect());
+            ok!(val)
         }
     }
 }

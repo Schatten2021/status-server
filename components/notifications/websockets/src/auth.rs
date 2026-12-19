@@ -17,6 +17,7 @@ struct WebsocketAttributes {
 }
 impl WebsocketUser {
     pub const ANONYMOUS: Self = Self {
+        #[cfg(feature = "api")]
         api_user: api::User::ANONYMOUS,
         filter: Filter::DENY_ALL,
         role_filters: vec![],
@@ -25,6 +26,7 @@ impl WebsocketUser {
         let Some(auth) = handle.get_component::<auth::Auth>() else { return Self::ANONYMOUS };
         let Some(user_id) = auth.user_id_from_session(session_id) else { return Self::ANONYMOUS };
         let Some(user) = auth.get_user(&user_id) else { return Self::ANONYMOUS };
+        #[cfg(feature = "api")]
         let api_user = api::User::load(user, &auth);
         let user_filter = Self::get_attributes(&user.attributes)
             .map_or(Filter::DENY_ALL, |WebsocketAttributes { filter }| filter);
@@ -34,6 +36,7 @@ impl WebsocketUser {
             .map(|WebsocketAttributes { filter }| filter)
             .collect::<Vec<_>>();
         Self {
+            #[cfg(feature = "api")]
             api_user,
             filter: user_filter,
             role_filters,
@@ -51,11 +54,17 @@ impl WebsocketUser {
             }
         }
     }
+    #[cfg(feature = "api")]
     pub fn allows(&self, notif: &base::Notification) -> bool {
-        self.api_user.admin || 
+        self.api_user.admin ||
             self.api_user.allows_attribute(&notif.attribute_id) ||
             self.api_user.allows_element(&notif.element_id) ||
             self.filter.allows(notif) ||
+            self.role_filters.iter().any(|f| f.allows(notif))
+    }
+    #[cfg(not(feature = "api"))]
+    pub fn allows(&self, notif: &base::Notification) -> bool {
+        self.filter.allows(notif) ||
             self.role_filters.iter().any(|f| f.allows(notif))
     }
 }

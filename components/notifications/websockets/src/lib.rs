@@ -37,7 +37,9 @@ use tokio::sync::{
 };
 use base::{Handle, InitHandle, Notification};
 use utilities::filter::Filter;
-use axum::extract::ws::{WebSocket as AxumWS, Message as WsMessage, Message};
+use axum::extract::ws::{WebSocket as AxumWS, Message as WsMessage};
+#[cfg(feature = "auth")]
+use axum::extract::ws::{Message};
 use axum::response::{IntoResponse, Response};
 use futures_util::{SinkExt, StreamExt};
 
@@ -87,7 +89,7 @@ type SocketList = Arc<AsyncRwLock<Vec<Arc<Socket>>>>;
 struct NotificationProvider {
     sockets: SocketList,
     filter: Arc<RwLock<Filter>>,
-    #[cfg(any(feature = "api", feature = "auth"))]
+    #[cfg(feature = "api")]
     handle: Handle,
 }
 struct RequestHandler {
@@ -119,7 +121,7 @@ impl base::Component for Websockets {
         init_handle.add_notification_provider(NotificationProvider {
             sockets: sockets.clone(),
             filter: self.filter.clone(),
-            #[cfg(any(feature="api", feature="auth"))]
+            #[cfg(feature="api")]
             handle: handle.clone(),
         });
         init_handle.add_request_handler(RequestHandler {
@@ -170,9 +172,9 @@ impl base::NotificationProvider for NotificationProvider {
         trace!("sending {message:?} to websockets");
 
         tokio::spawn(async move {
-            let notification = notification;
             let lock = sockets.read().await;
             for socket in &*lock {
+                #[cfg_attr(not(feature = "auth"), expect(unused_mut, reason="this mut is needed with the `auth` feature."))]
                 let mut allowed = allowed;
                 #[cfg(feature = "auth")]
                 {
@@ -220,10 +222,17 @@ impl base::RequestHandler for RequestHandler {
         }
     }
 }
+#[cfg_attr(not(feature = "auth"), expect(clippy::unused_async, reason="this actually becomes async with the `auth` feature."))]
+#[cfg_attr(not(feature = "auth"), expect(unused_mut, reason="this actually becomes mut with the `auth` feature."))]
 async fn handle_downstream(socket: Arc<Socket>, mut receiver: futures_util::stream::SplitStream<axum::extract::ws::WebSocket>, handle: Handle) {
-    use api_types::websocket::UpstreamMessage;
+    #[cfg(not(any(feature = "auth")))]
+    let _ = (socket, receiver, handle);
     #[cfg(not(any(feature = "auth")))]
     return; // short path if no incoming messages are expected.
+
+
+    #[cfg(feature = "auth")]
+    use api_types::websocket::UpstreamMessage;
     #[cfg(feature = "auth")]
     while let Some(Ok(msg)) = receiver.next().await {
         match msg {
