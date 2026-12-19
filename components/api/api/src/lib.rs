@@ -23,7 +23,6 @@ mod conf;
 #[cfg(feature = "auth")]
 pub use auth::User;
 
-#[allow(unused_imports, reason="is usually used when anything other than `filters` are selected.")]
 #[macro_use]
 extern crate tracing;
 

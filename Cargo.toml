@@ -63,6 +63,7 @@ websockets.workspace = true
 api.workspace = true
 names.workspace = true
 dataminer.workspace = true
+history.workspace = true
 
 
 #
@@ -74,7 +75,11 @@ members = [
     "components/api/api-types",
     "components/notifications/email",
     "components/notifications/ntfy",
-    "components/notifications/websockets", "components/other/auth", "components/other/names", "components/status/dataminer",
+    "components/notifications/websockets",
+    "components/other/auth",
+    "components/other/history",
+    "components/other/names",
+    "components/status/dataminer",
     "components/status/minecraft",
     "components/status/website",
     "default-components",
@@ -88,10 +93,10 @@ resolver = "3"
 [workspace.dependencies]
 # core building blocks
 axum = "0.8"
-tokio = { version = "1.53", features = ["signal"] }
+tokio = { version = "1", features = ["signal"] }
 serde = { version = "1", features = ["derive"] }
 parking_lot = "0.13"
-toml = "1.1"
+toml = "1.2"
 bytecode = { version = "0.4", registry = "kellnr", features = ["serde"] }
 # core utility crates
 tracing = "0.1"
@@ -107,6 +112,7 @@ url = "2"
 serde_json = "1"
 futures-util = "0.3"
 rand = "0.10"
+rusqlite = "0.44"
 
 api-types = { version = "4.0.0", path = "components/api/api-types", package = "status-server-api-types", registry = "kellnr" }
 
@@ -120,6 +126,8 @@ websockets = { version = "1.0.0", path = "components/notifications/websockets", 
 
 names = { version = "1.0.0", path = "components/other/names", package = "status-server-names-component", registry = "kellnr" }
 auth = { version = "1.0.0", path = "components/other/auth", package = "status-server-auth-component", registry = "kellnr" }
+history = { version = "1.0.0", path = "components/other/history", package = "status-server-history-component", registry = "kellnr" }
+
 api = { version = "4.0.0", path = "components/api/api", package = "status-server-api-component", registry = "kellnr" }
 
 # old
