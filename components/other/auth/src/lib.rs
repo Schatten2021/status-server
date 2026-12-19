@@ -19,5 +19,5 @@ mod type_defs;
 mod config;
 mod component;
 
-pub use type_defs::{AttributeId, AttributeMap, UserId, RoleId, SessionId};
+pub use type_defs::{AttributeId, UserId, RoleId, SessionId};
 pub use component::{Auth, User, Role};

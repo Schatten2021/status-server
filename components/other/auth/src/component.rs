@@ -8,6 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use parking_lot::RwLock;
 
+/// Auth component for the status server.
 #[derive(Debug, Default)]
 pub struct Auth {
     users: HashMap<UserId, Arc<User>>,
@@ -15,14 +16,28 @@ pub struct Auth {
     timeout_duration: jiff::SignedDuration,
     sessions: RwLock<HashMap<SessionId, UserId>>,
 }
+/// represents a user from the status server.
 #[derive(Clone, Debug, Default)]
 pub struct User {
+    /// The password of the user.
     pub password: Password,
+    /// The roles that the user has.
     pub roles: HashSet<Box<str>>,
+    /// The attributes that are specific to this user.
+    ///
+    /// This can e.g. be a custom API configuration.
+    ///
+    /// # Note
+    /// The API's permissions are including. You can't exclude a user from viewing an element that
+    /// that user is allowed to view via their role.
     pub attributes: HashMap<Arc<str>, ByteCode>,
 }
 #[derive(Clone, Debug, Default)]
+/// represents a role of a user.
 pub struct Role {
+    /// The attributes that every user of this role has.
+    ///
+    /// This can be e.g. a custom API configuration.
     pub attributes: HashMap<Arc<str>, ByteCode>,
 }
 impl base::Component for Auth {
@@ -71,7 +86,18 @@ impl Auth {
         let string = Alphanumeric.sample_string(&mut rand::rng(), SESSION_ID_LEN);
         string.into()
     }
-    pub fn try_login(&self, username: &str, password: &str) -> Result<Option<SessionId>, LoginError> {
+    /// Attempts to log a user in with the given username & password.
+    ///
+    /// # Arguments
+    ///
+    /// * `username`: the Username of the user trying to log in.
+    /// * `password`: the password of the user trying to log in.
+    ///
+    /// returns: Result<Option<Arc<str, Global>>, LoginError>
+    pub fn try_login(&self,
+                     username: &str,
+                     password: &str
+    ) -> Result<Option<SessionId>, LoginError> {
         let (user_id, user) = tri!(self.users.get_key_value(username));
         if !user.password.verify(password)? { return Ok(None) }
         let mut session_lock = self.sessions.write();
@@ -83,12 +109,21 @@ impl Auth {
         session_lock.insert(session_id.clone(), user_id.clone());
         Ok(Some(session_id))
     }
+    /// Returns the [`UserId`] belonging to the user that owns this session.
+    ///
+    /// # Arguments
+    ///
+    /// * `session_id`: The id of the session.
+    ///
+    /// returns: Option<Arc<str, Global>>
     pub fn user_id_from_session(&self, session_id: &str) -> Option<UserId> {
         self.sessions.read().get(session_id).cloned()
     }
+    /// returns a reference to the user based on their ID.
     pub fn get_user(&self, user: &str) -> Option<&Arc<User>> {
         self.users.get(user)
     }
+    /// Returns a reference to the role based on its ID.
     pub fn get_role(&self, role: &str) -> Option<&Arc<Role>> {
         self.roles.get(role)
     }

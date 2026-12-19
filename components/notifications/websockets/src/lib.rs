@@ -152,8 +152,8 @@ impl base::NotificationProvider for NotificationProvider {
         #[cfg(feature = "api")]
         if let Some(api) = self.handle.get_component::<api::Api>() {
             let filter = api.get_filters();
-            if !filter.element_filter.allows(&notification.element_id) ||
-                !filter.attribute_filter.allows(&*notification.attribute_id) {
+            if !filter.elements.allows(&notification.element_id) ||
+                !filter.attributes.allows(&*notification.attribute_id) {
                 return;
             }
         }
@@ -220,7 +220,6 @@ impl base::RequestHandler for RequestHandler {
         }
     }
 }
-#[cfg(feature = "auth")]
 async fn handle_downstream(socket: Arc<Socket>, mut receiver: futures_util::stream::SplitStream<axum::extract::ws::WebSocket>, handle: Handle) {
     use api_types::websocket::UpstreamMessage;
     #[cfg(not(any(feature = "auth")))]

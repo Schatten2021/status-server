@@ -18,6 +18,8 @@
 
 #[cfg(feature = "auth")]
 mod auth;
+mod conf;
+
 #[cfg(feature = "auth")]
 pub use auth::User;
 
@@ -30,50 +32,8 @@ use std::sync::Arc;
 use axum::body::Body;
 use parking_lot::RwLock;
 use base::{Handle, InitHandle};
-use utilities::filter::{AttributeIdMatcher, SingleFilter};
 
-fn default_path() -> Box<str> { Box::from("/api/") }
-
-
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-/// Configuration for the Api component
-pub struct Config {
-    /// The path at which the API lives.
-    #[serde(default="default_path")]
-    pub path: Box<str>,
-
-    /// Filters applied to which attributes will be returned.
-    #[serde(default)]
-    #[serde(alias="attribute-filter",
-        alias="filter_attribute", alias="filter_attributes", alias="filter-attribute", alias="filter-attributes",
-        alias="attribute", alias="attributes")]
-    pub attribute_filter: SingleFilter<AttributeIdMatcher>,
-
-    /// Filters applied to which elements will be returned.
-    #[serde(default)]
-    #[serde(alias="element-filter",
-        alias="filter_element", alias="filter_elements", alias="filter-element", alias="filter-elements",
-        alias="element", alias="elements")]
-    pub element_filter: SingleFilter<Box<str>>,
-}
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            path: default_path(),
-            attribute_filter: SingleFilter::default(),
-            element_filter: SingleFilter::default(),
-        }
-    }
-}
-
-/// Filter for the API
-pub struct Filters {
-    /// Filters whether an attribute is allowed to be shown or not
-    pub attribute_filter: SingleFilter<AttributeIdMatcher>,
-    /// Filters whether an element is allowed to be shown or not.
-    pub element_filter: SingleFilter<Box<str>>,
-}
-
+pub use conf::{ApiFilter, Config};
 /// Provides an API for interacting with the status server.
 ///
 /// Currently implemented:
@@ -81,18 +41,18 @@ pub struct Filters {
 /// - [ ] current state of specific element
 /// - [ ] specific attribute of specific element
 pub struct Api {
-    filters: Arc<RwLock<Filters>>,
+    filters: Arc<RwLock<ApiFilter>>,
     base_route: Arc<RwLock<Box<str>>>,
 }
 impl Api {
     /// returns a reference to the configured filters
     #[must_use]
-    pub fn get_filters(&self) -> impl Deref<Target=Filters> {
+    pub fn get_filters(&self) -> impl Deref<Target=ApiFilter> {
         self.filters.read()
     }
 }
 struct RequestHandler {
-    filters: Arc<RwLock<Filters>>,
+    filters: Arc<RwLock<ApiFilter>>,
     route: Arc<RwLock<Box<str>>>,
     handle: Handle,
 }
@@ -103,10 +63,7 @@ impl base::Component for Api {
 
     fn new(config: Self::Config, _handle: Handle) -> Result<Self, Self::ConfigError> {
         Ok(Self {
-            filters: Arc::new(RwLock::new(Filters {
-                attribute_filter: config.attribute_filter,
-                element_filter: config.element_filter,
-            })),
+            filters: Arc::new(RwLock::new(config.filter)),
             base_route: Arc::new(RwLock::new(config.path)),
         })
     }
@@ -124,10 +81,7 @@ impl base::Component for Api {
 
     fn reconfigure(&mut self, config: Self::Config) -> Result<(), Self::ConfigError> {
         *self.base_route.write() = config.path;
-        *self.filters.write() = Filters {
-            attribute_filter: config.attribute_filter,
-            element_filter: config.element_filter,
-        };
+        *self.filters.write() = config.filter;
         Ok(())
     }
 }
@@ -230,22 +184,22 @@ mod handles {
     use axum::extract::Request;
     use parking_lot::RwLock;
     use base::Handle;
-    use crate::Filters;
+    use crate::ApiFilter;
     
     pub fn index() -> (u16, String) {
         ok!("Welcome to the API!")
     }
 
     #[cfg(not(feature = "auth"))]
-    pub async fn current(request: Request, state: &Handle, filters: &Arc<RwLock<Filters>>) -> (u16, String) {
+    pub async fn current(request: Request, state: &Handle, filters: &Arc<RwLock<ApiFilter>>) -> (u16, String) {
         let filters = filters.read();
         ok!(api_types::States(state.all_elements()
             .into_iter()
-            .filter(|(id, _)| filters.element_filter.allows(id))
+            .filter(|(id, _)| filters.elements.allows(id))
             .map(|(id, state)| {
                 (id, api_types::State(state.attribute_value_map()
                     .into_iter()
-                    .filter(|(id, _)| filters.attribute_filter.allows(&**id))
+                    .filter(|(id, _)| filters.attributes.allows(&**id))
                     .map(|(id, val)| (id, (*val).clone()))
                     .collect())
                 )
@@ -255,11 +209,11 @@ mod handles {
     }
 
     #[cfg(feature = "auth")]
-    pub async fn current(request: Request, handle: &Handle, filters: &Arc<RwLock<Filters>>) -> (u16, String) {
+    pub async fn current(request: Request, handle: &Handle, filters: &Arc<RwLock<ApiFilter>>) -> (u16, String) {
         use axum::extract::{Json, FromRequest};
         use crate::auth::User;
         let user = match Json::from_request(request, &()).await {
-            Ok(Json(api_types::auth::Authentication { session_id })) => User::try_logged_in(&session_id, handle),
+            Ok(Json(api_types::auth::Authentication { session_id })) => User::load_from_session(&session_id, handle),
             Err(e) => {
                 trace!("invalid JSON: {e}");
                 User::ANONYMOUS
@@ -268,11 +222,11 @@ mod handles {
         let filters = filters.read();
         ok!(api_types::States(handle.all_elements()
             .into_iter()
-            .filter(|(id, _)| filters.element_filter.allows(id) || user.allows_element(id))
+            .filter(|(id, _)| filters.elements.allows(id) || user.allows_element(id))
             .map(|(id, state)| {
                 (id, api_types::State(state.attribute_value_map()
                     .into_iter()
-                    .filter(|(id, _)| filters.attribute_filter.allows(&**id) || user.allows_attribute(id))
+                    .filter(|(id, _)| filters.attributes.allows(&**id) || user.allows_attribute(id))
                     .map(|(id, val)| (id, (*val).clone()))
                     .collect())
                 )
@@ -304,40 +258,49 @@ mod test {
     use toml::toml;
     use utilities::filter::FilterPriority;
     use utilities::parse_test;
+    use utilities::filter::{SingleFilter, AttributeIdMatcher};
     use super::*;
 
     parse_test!(parse_empty(Config): toml::Table::new() => Config {
         path: "/api/".to_string().into_boxed_str(),
-        attribute_filter: SingleFilter::default(),
-        element_filter: SingleFilter::default(),
+        filter: ApiFilter {
+            attributes: SingleFilter::default(),
+            elements: SingleFilter::default(),
+        }
     });
     parse_test!(with_path(Config): toml!{path = "/legacy/api"} => Config {
         path: "/legacy/api".to_string().into_boxed_str(),
-        attribute_filter: SingleFilter::default(),
-        element_filter: SingleFilter::default(),
+        filter: ApiFilter {
+            attributes: SingleFilter::default(),
+            elements: SingleFilter::default(),
+        }
     });
     parse_test!(attribute_filter(Config): toml!{attributes.allow = [{ id="test" }, { id="foo.bar", exact=false }]} => Config {
         path: "/api/".to_string().into_boxed_str(),
-        attribute_filter: SingleFilter {
-            whitelist: vec![
-                AttributeIdMatcher { id: "test".to_string(), exact: true },
-                AttributeIdMatcher { id: "foo.bar".to_string(), exact: false }
-            ],
-            blacklist: vec![],
-            priority: FilterPriority::default(),
-        },
-        element_filter: SingleFilter::default(),
+        filter: ApiFilter {
+            attributes: SingleFilter {
+                whitelist: vec![
+                    AttributeIdMatcher { id: "test".to_string(), exact: true },
+                    AttributeIdMatcher { id: "foo.bar".to_string(), exact: false }
+                ],
+                blacklist: vec![],
+                priority: FilterPriority::default(),
+            },
+            elements: SingleFilter::default(),
+        }
     });
     parse_test!(element_filter(Config): toml!{elements.deny = ["foo", "bar"]} => Config {
         path: "/api/".to_string().into_boxed_str(),
-        attribute_filter: SingleFilter::default(),
-        element_filter: SingleFilter {
-            whitelist: vec![],
-            blacklist: vec![
-                "foo".to_string().into_boxed_str(),
-                "bar".to_string().into_boxed_str(),
-            ],
-            priority: FilterPriority::default(),
+        filter: ApiFilter {
+            attributes: SingleFilter::default(),
+            elements: SingleFilter {
+                whitelist: vec![],
+                blacklist: vec![
+                    "foo".to_string().into_boxed_str(),
+                    "bar".to_string().into_boxed_str(),
+                ],
+                priority: FilterPriority::default(),
+            }
         }
     });
 }
