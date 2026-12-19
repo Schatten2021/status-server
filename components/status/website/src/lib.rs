@@ -125,6 +125,12 @@ impl base::Component for WebsiteStatus {
         Ok(())
     }
 }
+impl Drop for WebsiteStatus {
+    fn drop(&mut self) {
+        self.task_handles.values()
+            .for_each(tokio::task::JoinHandle::abort);
+    }
+}
 
 fn spawn_listen_task(id: String, config: Config, state: Handle) -> tokio::task::JoinHandle<()> {
     let interval = std::time::Duration::try_from(config.interval)

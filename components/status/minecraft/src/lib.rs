@@ -149,6 +149,12 @@ impl Component for MinecraftStatus {
         Ok(())
     }
 }
+impl Drop for MinecraftStatus {
+    fn drop(&mut self) {
+        self.task_handles.values()
+            .for_each(tokio::task::JoinHandle::abort);
+    }
+}
 fn start_ping(id: Box<str>, conf: JavaConfig, state: Handle) -> tokio::task::JoinHandle<()> {
     let mut ticker = tokio::time::interval(conf.interval.try_into().expect("unable to convert to std time"));
     ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
