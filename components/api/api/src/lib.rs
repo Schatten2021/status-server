@@ -16,6 +16,9 @@
 #![cfg_attr(not(debug_assertions), deny(clippy::undocumented_unsafe_blocks))]
 #![cfg_attr(debug_assertions, warn(clippy::undocumented_unsafe_blocks))]
 
+#[cfg(feature = "auth")]
+mod auth;
+
 #[allow(unused_imports, reason="is usually used when anything other than `filters` are selected.")]
 #[macro_use]
 extern crate tracing;
@@ -130,18 +133,20 @@ impl base::RequestHandler for RequestHandler {
         trace!("got api request to endpoint \"{path}\"");
         matches!(path,
             "" | "/" | "/current"
-        ) // TODO: Auth & history
+        ) || (cfg!(feature = "auth") && matches!(path,
+            "/login" // TODO: more auth rules
+        ))
+        // TODO: Auth & history
     }
 
     async fn handle(&self, request: axum::extract::Request) -> axum::response::Response {
-        let mut path = request.uri().path().trim_matches('/');
-        let route_lock = self.route.read();
-        let prefix = route_lock.trim_matches('/');
-        path = &path[prefix.len()..];
-        drop(route_lock);
+        let path = request.uri().path().trim_matches('/');
+        let path = self.trim_prefix(path);
         let (code, json) = match path {
             "" | "/" => handles::index(),
-            "/current" => handles::current(&request, &self.handle, &self.filters),
+            "/current" => handles::current(request, &self.handle, &self.filters).await,
+            #[cfg(feature = "auth")]
+            "/login" => handles::login(request, self.handle.clone()).await,
             _ => todo!(),
         };
         axum::response::Response::builder()
@@ -152,6 +157,13 @@ impl base::RequestHandler for RequestHandler {
             .status(code)
             .body(Body::new(json))
             .expect("some argument failed to parse?")
+    }
+}
+impl RequestHandler {
+    fn trim_prefix<'a>(&self, path: &'a str) -> &'a str {
+        let route_lock = self.route.read();
+        let prefix = route_lock.trim_matches('/');
+        &path[prefix.len()..]
     }
 }
 
@@ -205,12 +217,15 @@ mod handles {
     use axum::extract::Request;
     use parking_lot::RwLock;
     use base::Handle;
+    use utilities::filter::Filter;
     use crate::Filters;
-
+    
     pub fn index() -> (u16, String) {
         ok!("Welcome to the API!")
     }
-    pub fn current(_request: &Request, state: &Handle, filters: &Arc<RwLock<Filters>>) -> (u16, String) {
+    
+    #[cfg(not(feature = "auth"))]
+    pub async fn current(request: Request, state: &Handle, filters: &Arc<RwLock<Filters>>) -> (u16, String) {
         let filters = filters.read();
         ok!(api_types::States(state.all_elements()
             .into_iter()
@@ -225,6 +240,49 @@ mod handles {
             })
             .collect::<HashMap<_, _>>()
         ))
+    }
+    
+    #[cfg(feature = "auth")]
+    pub async fn current(request: Request, handle: &Handle, filters: &Arc<RwLock<Filters>>) -> (u16, String) {
+        use axum::extract::{Json, FromRequest};
+        use crate::auth::User;
+        let user = match Json::from_request(request, &()).await {
+            Ok(Json(api_types::auth::Authentication { session_id })) => User::load(&session_id, handle),
+            Err(e) => {
+                trace!("invalid JSON: {e}");
+                User::ANONYMOUS
+            }
+        };
+        let filters = filters.read();
+        ok!(api_types::States(handle.all_elements()
+            .into_iter()
+            .filter(|(id, _)| filters.element_filter.allows(id) || user.allows_element(id))
+            .map(|(id, state)| {
+                (id, api_types::State(state.attribute_value_map()
+                    .into_iter()
+                    .filter(|(id, _)| filters.attribute_filter.allows(&**id) || user.allows_attribute(id))
+                    .map(|(id, val)| (id, (*val).clone()))
+                    .collect())
+                )
+            })
+            .collect::<HashMap<_, _>>()
+        ))
+    }
+    #[cfg(feature = "auth")]
+    pub async fn login(request: Request, state: Handle) -> (u16, String) {
+        use axum::extract::{FromRequest, Json};
+        let Json(api_types::auth::LoginRequest { username, password }): Json<api_types::auth::LoginRequest> = match Json::from_request(request, &()).await {
+            Ok(v) => v,
+            Err(_e) => return err!(400, "missing username/password"),
+        };
+        let Some(auth) = state.get_component::<auth::Auth>() else {
+            return err!(404, "login is not enabled");
+        };
+        match auth.try_login(&username, &password) {
+            Ok(Some(id)) => ok!(api_types::auth::LoginResponse { session_id: id.to_string() }),
+            Ok(None) => err!(401, "invalid username/password"),
+            Err(e) => exception!("auth.internal", e),
+        }
     }
 }
 
