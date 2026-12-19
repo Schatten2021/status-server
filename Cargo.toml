@@ -73,7 +73,7 @@ members = [
     "components/api/api-types",
     "components/notifications/email",
     "components/notifications/ntfy",
-    "components/notifications/websockets", "components/other/auth", "components/other/names",
+    "components/notifications/websockets", "components/other/auth", "components/other/names", "components/status/dataminer",
     "components/status/minecraft",
     "components/status/website",
     "default-components",

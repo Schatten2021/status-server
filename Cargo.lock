@@ -2688,6 +2688,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "status-server-dataminer-status-component"
+version = "1.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "jiff",
+ "parking_lot 0.13.0",
+ "serde",
+ "status-server-core",
+ "status-server-utils",
+ "tokio",
+ "toml",
+ "tracing",
+ "utils 0.6.2",
+]
+
+[[package]]
 name = "status-server-email-notification-component"
 version = "1.0.0"
 dependencies = [
