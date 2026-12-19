@@ -22,7 +22,7 @@ A backend for saving into an SQLite3 Database.
 
 | field | type          | default           | description                   | 
 |-------|---------------|-------------------|-------------------------------|
-| path  | Path          | `history.sqlite3` | path to the sqlite database.  |
+| path  | Path          | `../../history.sqlite3.old` | path to the sqlite database.  |
 | mode  | [Mode](#mode) | see [Mode](#mode) | The mode in which to operate. |
 
 ## Mode

@@ -3,6 +3,5 @@
 /config.toml
 /static/wasm
 /releases
-/history
-/history.sqlite3
+history.sqlite3
 /components/frontend/static/wasm/

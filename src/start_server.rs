@@ -6,7 +6,7 @@ use tracing::info;
 pub fn start(config_file: PathBuf, host: &str, port: u16) {
     tokio::runtime::Runtime::new().unwrap()
         .block_on(async {
-            let server = server::Server::new(config_file);
+            let server = base::Server::new(config_file);
             // wait for USR1 signal to reload config
             let mut signal = signal(SignalKind::user_defined1()).expect("unable to register SIGUSR1 signal handler");
             let server_ = server.clone();
@@ -18,33 +18,29 @@ pub fn start(config_file: PathBuf, host: &str, port: u16) {
             let server = server_;
 
             macro_rules! component {
-                (if $feature:literal: $component:ident) => {
+                (if $feature:literal: $crate_:ident::$component:ident) => {
                     #[cfg(feature = $feature)]
-                    server.add_component::<::default_components::$component>();
-                };
-                (if $feature:literal: notify $component:ident) => {
-                    #[cfg(feature = $feature)]
-                    server.add_notification_provider::<::default_components::$component>();
+                    let _ = server.add_component::<::$crate_::$component>();
                 };
             }
             // do this at the start, so that notifications already have access to the names.
-            component!(if "history": notify History);
-            component!(if "names": Names);
-            component!(if "api": Api);
-            component!(if "websockets": notify Websockets);
-            component!(if "frontend": Frontend);
+            component!(if "history": history::History);
+            component!(if "names": names::Names);
+            component!(if "api": api::Api);
+            component!(if "websockets": websockets::Websockets);
+            component!(if "frontend": frontend::Frontend);
 
-            component!(if "ntfy-notifications": notify NtfyNotificationProvider);
-            component!(if "email-notifications": notify EmailNotificationProvider);
+            component!(if "ntfy-notifications": ntfy::NtfyNotifications);
+            component!(if "email-notifications": email::EmailNotifications);
 
-            component!(if "dataminer-status": DataminerStatus);
-            component!(if "minecraft-status": MinecraftStatus);
-            component!(if "website-status": WebsiteStatuse);
-            component!(if "auth": Auth);
+            component!(if "dataminer-status": dataminer::DataminerStatus);
+            component!(if "minecraft-status": minecraft::MinecraftStatus);
+            component!(if "website-status": website::WebsiteStatus);
+            component!(if "auth": auth::Auth);
 
             let router = axum::Router::new()
-                .route("/", any(server.clone()))
-                .route("/{*any}", any(server.clone()));
+                .route("/", any::<_, (), _>(server.clone()))
+                .route("/{*any}", any::<_, (), _>(server.clone()));
             let listener = tokio::net::TcpListener::bind((host, port)).await.unwrap();
             info!("listening on http://{}:{}", host, port);
             axum::serve(listener, router).await.unwrap();

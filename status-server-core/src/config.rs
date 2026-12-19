@@ -14,6 +14,7 @@ pub struct Config {
     pub global: Global,
 }
 
+/// Global configuration for the status server.
 #[derive(Clone, Debug, Default, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct Global {
     #[serde(alias="ignore", alias="disabled", alias="disable")]

@@ -115,7 +115,7 @@ CREATE TABLE IF NOT EXISTS {attribute_change_table} (
         let config = self.conf();
         let element_lookup_table = &config.element_lookup_table;
         let conn = self.conn();
-        conn.execute(&format!("INSERT INTO {element_lookup_table}(v) VALUES ($1) ON CONFLICT IGNORE"), [element])?;
+        conn.execute(&format!("INSERT OR IGNORE INTO {element_lookup_table}(name) VALUES ($1)"), [element])?;
         conn.query_one(
             &format!("SELECT * FROM {element_lookup_table} WHERE name=$1"),
             [element],
@@ -124,7 +124,7 @@ CREATE TABLE IF NOT EXISTS {attribute_change_table} (
     }
     pub fn try_get_attribute_id(&self, attribute: &str) -> Result<Option<i64>, Error> {
         let conf = self.conf();
-        let attribute_lookup_table = &conf.attribute_change_table;
+        let attribute_lookup_table = &conf.attribute_lookup_table;
         self.conn().query_row(
             &format!("SELECT * FROM {attribute_lookup_table} WHERE name=$1"),
             [attribute],
@@ -133,9 +133,9 @@ CREATE TABLE IF NOT EXISTS {attribute_change_table} (
     }
     pub fn get_or_insert_attribute_id(&self, attribute: &str) -> Result<i64, Error> {
         let config = self.conf();
-        let attribute_lookup_table = &config.attribute_change_table;
+        let attribute_lookup_table = &config.attribute_lookup_table;
         let conn = self.conn();
-        conn.execute(&format!("INSERT INTO {attribute_lookup_table}(v) VALUES ($1) ON CONFLICT IGNORE"), [attribute])?;
+        conn.execute(&format!("INSERT OR IGNORE INTO {attribute_lookup_table}(name) VALUES ($1)"), [attribute])?;
         conn.query_one(
             &format!("SELECT * FROM {attribute_lookup_table} WHERE name=$1"),
             [attribute],
@@ -151,7 +151,7 @@ CREATE TABLE IF NOT EXISTS {attribute_change_table} (
         let timestamp_subsec_nanos = timestamp.subsec_nanosecond();
         let serialized = new_val.map(|val| serde_json::to_string(val).expect("unable to serialize ByteCode?"));
         self.conn().execute(
-            &format!("INSERT INTO {attribute_change_table}(element_id, attribute_id, val, timestamp_secs, timestamp_subsec_nanos VALUES ($1, $2, $3, $4, $5)"),
+            &format!("INSERT INTO {attribute_change_table}(element_id, attribute_id, val, timestamp_secs, timestamp_subsec_nanos) VALUES ($1, $2, $3, $4, $5)"),
             (element_id, attribute_id, serialized, timestamp_secs, timestamp_subsec_nanos),
         )?;
         debug!("inserted change into history DB.");

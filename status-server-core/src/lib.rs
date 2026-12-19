@@ -30,6 +30,7 @@ mod backend;
 pub mod traits;
 pub mod element;
 mod config;
+pub use config::{Config, Global, Ignored};
 pub mod notification;
 pub mod errors;
 
