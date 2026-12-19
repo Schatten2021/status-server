@@ -88,10 +88,10 @@ impl base::RequestHandler for RequestHandler {
             };
         }
         let (content, ty) = match request.uri().path() {
-            "/" | "" => (include_file!("static/index.html" | "../../static/index.html"), "text/html; charset=utf-8"),
-            "/static/style.css" => (include_file!("static/style.css" | "../../static/style.css"), "text/css; charset=utf-8"),
-            "/static/wasm/frontend.js" => (include_file!("static/wasm/frontend.js" | "../../static/wasm/frontend.js"), "text/javascript; charset=utf-8"),
-            "/static/wasm/frontend_bg.wasm" => (include_file!("static/wasm/frontend_bg.wasm" | "../../static/wasm/frontend_bg.wasm"), "application/wasm"),
+            "/" | "" => (include_file!("components/frontend/static/index.html" | "../../static/index.html"), "text/html; charset=utf-8"),
+            "/static/style.css" => (include_file!("components/frontend/static/style.css" | "../../static/style.css"), "text/css; charset=utf-8"),
+            "/static/wasm/frontend.js" => (include_file!("components/frontend/static/wasm/frontend.js" | "../../static/wasm/frontend.js"), "text/javascript; charset=utf-8"),
+            "/static/wasm/frontend_bg.wasm" => (include_file!("components/frontend/static/wasm/frontend_bg.wasm" | "../../static/wasm/frontend_bg.wasm"), "application/wasm"),
             &_ => panic!("unhandled route"),
         };
         axum::response::Response::builder()

@@ -2610,6 +2610,7 @@ dependencies = [
  "serde_json",
  "status-server-api-types",
  "tracing",
+ "tracing-log",
  "tracing-wasm",
  "wasm-bindgen",
  "wasm-bindgen-futures",
