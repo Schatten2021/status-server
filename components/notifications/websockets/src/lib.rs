@@ -37,9 +37,7 @@ use tokio::sync::{
 };
 use base::{Handle, InitHandle, Notification};
 use utilities::filter::Filter;
-use axum::extract::ws::{WebSocket as AxumWS, Message as WsMessage};
-#[cfg(feature = "auth")]
-use axum::extract::ws::{Message};
+use axum::extract::ws::{WebSocket as AxumWS, Message};
 use axum::response::{IntoResponse, Response};
 use futures_util::{SinkExt, StreamExt};
 
@@ -80,7 +78,7 @@ pub struct Websockets {
     filter: Arc<RwLock<Filter>>,
 }
 struct Socket {
-    ws: Mutex<SplitSink<AxumWS, WsMessage>>,
+    ws: Mutex<SplitSink<AxumWS, Message>>,
     connected: AtomicBool,
     #[cfg(feature = "auth")]
     user: RwLock<auth::WebsocketUser>

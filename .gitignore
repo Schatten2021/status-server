@@ -5,3 +5,4 @@
 /releases
 /history
 /history.sqlite3
+/components/frontend/static/wasm/

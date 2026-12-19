@@ -64,6 +64,7 @@ api.workspace = true
 names.workspace = true
 dataminer.workspace = true
 history.workspace = true
+frontend.workspace = true
 
 
 #
@@ -77,6 +78,7 @@ members = [
     "components/notifications/ntfy",
     "components/notifications/websockets",
     "components/other/auth",
+    "components/frontend/component",
     "components/other/history",
     "components/other/names",
     "components/status/dataminer",
@@ -87,7 +89,7 @@ members = [
     "server",
     "status-server-core",
     "status-server-utils"
-]
+, "components/frontend/implementation"]
 resolver = "3"
 
 [workspace.dependencies]
@@ -129,6 +131,7 @@ auth = { version = "1.0.0", path = "components/other/auth", package = "status-se
 history = { version = "1.0.0", path = "components/other/history", package = "status-server-history-component", registry = "kellnr" }
 
 api = { version = "4.0.0", path = "components/api/api", package = "status-server-api-component", registry = "kellnr" }
+frontend = { version = "1.0.0", path = "components/frontend/component", package = "status-server-frontend-component", registry = "kellnr" }
 
 # old
 utils = { version = "0.6", registry = "kellnr", features = ["never"] }
