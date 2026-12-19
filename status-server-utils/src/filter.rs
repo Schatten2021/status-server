@@ -14,7 +14,7 @@ const fn always() -> bool { true }
 pub struct Filter {
     #[serde(default)]
     #[serde(alias="entities", alias="entity-id", alias="entity_id",
-        alias="element", alias="elements", alias="element-id", alias="element_id")]
+        alias="entity", alias="elements", alias="element-id", alias="element_id")]
     /// [`SingleFilter`] filtering the id of the target entity of the [`Notification`].
     pub element: SingleFilter<Box<str>>,
 
@@ -321,9 +321,9 @@ mod test {
                 attributes: SingleFilter::default(),
             });
             parse_test!(entity(Filter): toml!{
-                entity.allow = ["foo"]
-                entity.deny = ["bar"]
-                entity.default = "deny"
+                element.allow = ["foo"]
+                element.deny = ["bar"]
+                element.default = "deny"
             } => Filter {
                 element: SingleFilter {
                     whitelist: vec!["foo".to_string().into_boxed_str()],

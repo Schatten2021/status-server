@@ -2615,6 +2615,7 @@ dependencies = [
  "default-components",
  "server",
  "status-server-api-component",
+ "status-server-dataminer-status-component",
  "status-server-email-notification-component",
  "status-server-minecraft-status-component",
  "status-server-names-component",

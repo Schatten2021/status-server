@@ -11,8 +11,7 @@ pub struct Config {
     /// filters to apply.
     ///
     /// See [`ApiFilter`]
-    #[serde(default)]
-    #[serde(alias="filters")]
+    #[serde(flatten)]
     pub filter: ApiFilter,
 }
 

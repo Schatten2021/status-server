@@ -62,6 +62,7 @@ email.workspace = true
 websockets.workspace = true
 api.workspace = true
 names.workspace = true
+dataminer.workspace = true
 
 
 #
@@ -112,6 +113,7 @@ api-types = { version = "4.0.0", path = "components/api/api-types", package = "s
 # components
 website = { version = "1.0.0", path = "components/status/website", package = "status-server-website-status-component", registry = "kellnr" }
 minecraft = { version = "1.0.0", path = "components/status/minecraft", package = "status-server-minecraft-status-component", registry = "kellnr" }
+dataminer = { version = "1.0.0", path = "components/status/dataminer", package = "status-server-dataminer-status-component", registry = "kellnr" }
 
 email = { version = "1.0.0", path = "components/notifications/email", package = "status-server-email-notification-component", registry = "kellnr" }
 websockets = { version = "1.0.0", path = "components/notifications/websockets", package = "status-server-websockets-component", registry = "kellnr" }

@@ -20,11 +20,11 @@
 #[macro_use]
 extern crate tracing;
 
+use axum::response::IntoResponse;
 use base::{Handle, InitHandle};
 use parking_lot::RwLock;
 use std::collections::HashMap;
 use std::sync::Arc;
-use axum::response::IntoResponse;
 use tokio::sync::Mutex;
 use utilities::Status;
 
@@ -45,7 +45,7 @@ impl Default for MinerConfig {
     }
 }
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-/// The configuration for the [`WebsocketStatus`] component
+/// The configuration for the [`DataminerStatus`] component
 pub struct Config {
     /// configurations for each data-miner. flattened.
     #[serde(flatten)]
@@ -56,7 +56,7 @@ pub struct Config {
 ///
 /// Data-miners can ping "/miner/ping?id={id}" to signal that they're online.
 #[derive(Debug, Clone)]
-pub struct WebsocketStatus {
+pub struct DataminerStatus {
     config: Arc<RwLock<Config>>,
 }
 type TimeoutChannel = Mutex<Option<tokio::sync::oneshot::Sender<()>>>;
@@ -66,14 +66,14 @@ struct RequestHandle {
     config: Arc<RwLock<Config>>,
     timeouts: Arc<tokio::sync::RwLock<HashMap<Box<str>, TimeoutChannel>>>
 }
-impl base::Component for WebsocketStatus {
+impl base::Component for DataminerStatus {
     const ID: &'static str = "miner";
-    type Config = Config;
+    type Config = utilities::config::Status<Config>;
     type ConfigError = !;
 
     fn new(config: Self::Config, _handle: Handle) -> Result<Self, Self::ConfigError> {
         Ok(Self {
-            config: Arc::new(RwLock::new(config)),
+            config: Arc::new(RwLock::new(config.status)),
         })
     }
 
@@ -88,7 +88,7 @@ impl base::Component for WebsocketStatus {
     }
 
     fn reconfigure(&mut self, config: Self::Config) -> Result<(), Self::ConfigError> {
-        *self.config.write() = config;
+        *self.config.write() = config.status;
         Ok(())
     }
 }
@@ -157,3 +157,25 @@ impl RequestHandle {
     }
 }
 
+#[cfg(test)]
+mod test {
+    use super::*;
+    use base::Component;
+    use toml::toml;
+    use utilities::parse_test;
+    use utilities::config::Status;
+    parse_test!(empty(<DataminerStatus as Component>::Config): toml::Table::new() => error);
+    parse_test!(parse(<DataminerStatus as Component>::Config): toml!{
+        [status.foo]
+        timeout = "100s"
+        [status.bar]
+        timeout = "6h"
+    } => Status {
+        status: Config {
+            miners: HashMap::from([
+                ("foo".into(), MinerConfig { timeout: jiff::SignedDuration::from_secs(100) }),
+                ("bar".into(), MinerConfig { timeout: jiff::SignedDuration::from_hours(6) }),
+            ])
+        }
+    });
+}
