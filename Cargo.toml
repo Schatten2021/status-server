@@ -33,7 +33,7 @@ all-notifications = [
     "api", "websockets", "frontend",
     "email-notifications", "ntfy-notifications"
 ]
-all-other = ["names", "history"]
+all-other = ["names", "history", "auth"]
 all = ["all-status", "all-notifications", "all-other"]
 
 default = ["all-status", "all-notifications", "all-other"]

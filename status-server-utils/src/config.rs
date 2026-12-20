@@ -20,11 +20,6 @@ impl<T> From<T> for Status<T> {
         Self::new(value)
     }
 }
-// impl<T> From<Status<T>> for T {
-//     fn from(value: Status<T>) -> Self {
-//         value.status
-//     }
-// }
 
 
 /// Utility struct so that the actual configuration lives in `ID.notification.` (or `ID.notify`).
@@ -48,6 +43,26 @@ impl<T> From<T> for Notification<T> {
         Self::new(value)
     }
 }
+/// Utility struct so that the actual configuration lives in `ID.frontend.`.
+///
+/// This is useful for distinguishing between Status providers and notification providers.
+/// (e.g. for websites/E-Mails/etc.)
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
+pub struct Frontend<T> {
+    /// The actual config
+    pub frontend: T,
+}
+impl<T> Frontend<T> {
+    /// creates a new [`Frontend`] config struct.
+    pub const fn new(val: T) -> Self {
+        Self { frontend: val }
+    }
+}
+impl<T> From<T> for Frontend<T> {
+    fn from(value: T) -> Self {
+        Self::new(value)
+    }
+}
 #[cfg(feature = "default-times")]
 pub mod times {
     //! Default time definitions.
@@ -64,10 +79,4 @@ pub mod times {
     pub fn minute() -> jiff::SignedDuration {
         jiff::SignedDuration::from_mins(1)
     }
-    
 }
-// impl<T> From<Notification<T>> for T {
-//     fn from(value: Notification<T>) -> Self {
-//         value.notification
-//     }
-// }

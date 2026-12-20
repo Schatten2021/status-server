@@ -5,8 +5,10 @@ use gloo_net::websocket::Message;
 use crate::state::AppState;
 use yew::html::Scope;
 use yew::{html, Context, Html};
+use crate::login_prompt;
 
 pub struct Global {
+    logged_in: bool,
     state: AppState,
     upstream_socket: Option<SplitSink<WebSocket, gloo_net::websocket::Message>>,
 }
@@ -22,8 +24,10 @@ impl yew::Component for Global {
 
     fn create(ctx: &Context<Self>) -> Self {
         let link = ctx.link().clone();
-        wasm_bindgen_futures::spawn_local(initiate(link));
+        wasm_bindgen_futures::spawn_local(initiate(link.clone(), None));
+        wasm_bindgen_futures::spawn_local(start_listening(link.clone()));
         Self {
+            logged_in: false,
             state: AppState::default(),
             upstream_socket: None,
         }
@@ -32,6 +36,9 @@ impl yew::Component for Global {
     fn update(&mut self, ctx: &Context<Self>, msg: Self::Message) -> bool {
         match msg {
             GlobalMessage::Authenticated(session_id) => {
+                trace!("authenticated successfully");
+                self.logged_in = true;
+                wasm_bindgen_futures::spawn_local(initiate(ctx.link().clone(), Some(session_id.clone())));
                 if let Some(mut upstream) = self.upstream_socket.take() {
                     let msg = api_types::websocket::UpstreamMessage::Login(session_id.clone());
                     let serialized = serde_json::to_string(&msg).unwrap();
@@ -43,35 +50,49 @@ impl yew::Component for Global {
                         link.send_message(GlobalMessage::WsOpened(upstream));
                     });
                 }
-                false
             }
             GlobalMessage::OverwriteState(data) => {
+                debug!("received new state");
+                trace!("new state: {data:?}");
                 self.state.overwrite(data);
-                true
+                trace!("updated state: {:?}", self.state);
             }
             GlobalMessage::WsMessage(msg) => {
                 self.state.handle(msg);
-                true
             }
             GlobalMessage::WsOpened(sink) => {
                 self.upstream_socket = Some(sink);
-                false
+                return false;
             },
         }
+        true
     }
 
-    fn view(&self, _ctx: &Context<Self>) -> Html {
+    fn view(&self, ctx: &Context<Self>) -> Html {
         debug!("rerendering global view");
         let html = self.state.data.read().values()
             .map(|elem| html!{ <crate::element_display::ElementDisplay element={elem.clone()} /> })
             .collect::<Html>();
-        html
+        if self.logged_in {
+            html
+        } else {
+            html!{<>
+                {html}
+                <login_prompt::LoginPrompt on_login={ctx.link().callback(GlobalMessage::Authenticated)}/>
+            </>}
+        }
     }
 }
-async fn initiate(link: Scope<Global>) {
+async fn initiate(link: Scope<Global>, session_id: Option<String>) {
     use api_types::{ApiResponse, States};
-    let initial: ApiResponse<States> = gloo_net::http::Request::get("/api/current")
-        .send().await.expect("unable to send request to `/api/current`")
+    let initial: ApiResponse<States> = if let Some(id) = session_id {
+        gloo_net::http::Request::post("/api/current")
+            .json(&api_types::auth::Authentication { session_id: id }).unwrap()
+            .send().await
+    } else {
+        gloo_net::http::Request::get("/api/current")
+            .send().await
+    }.expect("unable to send request to `/api/current`")
         .json().await.expect("unable to read api response from `/api/current`");
     let data = match initial {
         ApiResponse::Ok(v) => v,
@@ -87,7 +108,6 @@ async fn initiate(link: Scope<Global>) {
         }
     };
     link.send_message(GlobalMessage::OverwriteState(data));
-    start_listening(link).await;
 }
 async fn start_listening(link: Scope<Global>) {
     use futures_util::StreamExt;

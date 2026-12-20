@@ -18,7 +18,15 @@ mod data_map_serialization {
     }
     pub fn deserialize<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<HashMap<Box<str>, ByteCode>, D::Error> {
         use serde::Deserialize;
-        Ok(HashMap::<Box<str>, bytecode::direct::DeserializationWrapper>::deserialize(deserializer)?
+        let tmp = match HashMap::<Box<str>, bytecode::direct::DeserializationWrapper>::deserialize(deserializer) {
+            Ok(v) => v,
+            Err(e) => {
+                error!("Error reading auth config: {e}");
+                return Err(e);
+            }
+        };
+        // Ok(HashMap::<Box<str>, bytecode::direct::DeserializationWrapper>::deserialize(deserializer)?
+        Ok(tmp
             .into_iter()
             .map(|(k, bytecode::direct::DeserializationWrapper(v))| (k, v))
             .collect()
@@ -28,9 +36,9 @@ mod data_map_serialization {
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct Config {
-    #[serde(alias="users")]
+    #[serde(alias="users", default)]
     pub user: Vec<ConfigUser>,
-    #[serde(alias="roles")]
+    #[serde(alias="roles", default)]
     pub role: Vec<ConfigRole>,
     #[serde(with="utils::duration_parsing", default="utilities::config::times::day")]
     pub session_duration: jiff::SignedDuration,
@@ -42,6 +50,7 @@ pub struct ConfigUser {
     #[serde(default)]
     pub roles: HashSet<Box<str>>,
     #[serde(default)]
+    #[serde(with="data_map_serialization")]
     pub attributes: HashMap<Box<str>, ByteCode>
 }
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -77,7 +86,7 @@ pub struct ConfigRole {
     pub name: Box<str>,
     #[serde(default)]
     #[serde(with="data_map_serialization")]
-    attributes: HashMap<Box<str>, ByteCode>,
+    pub attributes: HashMap<Box<str>, ByteCode>,
 }
 impl From<ConfigUser> for (UserId, Arc<crate::component::User>) {
     fn from(ConfigUser { username, password, roles, attributes }: ConfigUser) -> Self {

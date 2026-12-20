@@ -12,9 +12,10 @@ pub struct Props {
     pub value: Attribute,
 }
 impl PartialEq for Props {
-    // This feels very hacky. Why did I do this...
-    fn eq(&self, _other: &Self) -> bool {
-        self.value.write().update()
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id && 
+            Rc::ptr_eq(&self.value, &other.value) &&
+            self.value.write().update()
     }
 }
 #[function_component(AttributeDisplay)]

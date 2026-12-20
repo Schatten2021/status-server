@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap as Map, HashMap};
 use std::fmt::{Debug, Formatter};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
@@ -7,7 +7,7 @@ use parking_lot::RwLock;
 use api_types::{State, States};
 use api_types::websocket::Message;
 
-struct MapDebug<'a, K, V>(&'a HashMap<K, Rc<RwLock<V>>>);
+struct MapDebug<'a, K, V>(&'a Map<K, Rc<RwLock<V>>>);
 impl<K: Debug, V: Debug> Debug for MapDebug<'_, K, V> {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_map()
@@ -102,7 +102,7 @@ pub type Attribute = Rc<RwLock<AttributeData>>;
 pub struct ElementData {
     pub online: OnlineState,
     pub name: Box<str>,
-    pub attributes: HashMap<Rc<str>, Attribute>,
+    pub attributes: Map<Rc<str>, Attribute>,
     hash: u64,
 }
 impl Debug for ElementData {
@@ -119,11 +119,11 @@ impl ElementData {
         Self {
             online: OnlineState::None,
             name: Box::from(""),
-            attributes: HashMap::new(),
+            attributes: Map::new(),
             hash: 0,
         }
     }
-    fn calculate_hash(online: OnlineState, name: &str, attrs: &HashMap<Rc<str>, Attribute>) -> u64 {
+    fn calculate_hash(online: OnlineState, name: &str, attrs: &Map<Rc<str>, Attribute>) -> u64 {
         let mut hasher = DefaultHasher::new();
         online.hash(&mut hasher);
         name.hash(&mut hasher);
@@ -146,7 +146,7 @@ impl ElementData {
         };
         let attributes = attributes.into_iter()
             .map(|(k, v)| (Rc::from(k), AttributeData::new(v)))
-            .collect::<HashMap<_, _>>();
+            .collect::<Map<_, _>>();
         let hash = Self::calculate_hash(online, &name, &attributes);
         Self {
             online,
@@ -189,7 +189,7 @@ impl ElementData {
 pub type Element = Rc<RwLock<ElementData>>;
 #[derive(Clone, Default)]
 pub struct AppState {
-    pub data: Rc<RwLock<HashMap<Box<str>, Element>>>,
+    pub data: Rc<RwLock<Map<Box<str>, Element>>>,
 }
 impl Debug for AppState {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
@@ -205,7 +205,7 @@ impl AppState {
         data.get_mut(&message.element_id).unwrap()
             .write().handle(message);
         drop(data);
-        trace!("current state: {self:?}");
+        // trace!("current state: {self:?}");
     }
     pub fn overwrite(&mut self, States(states): States) {
         *self.data.write() = states.into_iter()

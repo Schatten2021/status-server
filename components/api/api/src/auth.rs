@@ -53,18 +53,29 @@ impl User  {
                 filter
             })
             .collect::<Vec<_>>();
-        Self {
+        let this = Self {
             // anonymous: false,
             admin: is_admin,
             filter,
             role_filters,
-        }
+        };
+        trace!("loaded user: {this:?}");
+        this
     }
     /// try to load a user from a session.
     pub fn load_from_session(session_id: &str, handle: &base::Handle) -> Self {
-        let Some(auth) = handle.get_component::<auth::Auth>() else { return Self::ANONYMOUS; };
-        let Some(user_id) = auth.user_id_from_session(session_id) else { return Self::ANONYMOUS; };
-        let Some(user) = auth.get_user(&user_id) else { return Self::ANONYMOUS; };
+        let Some(auth) = handle.get_component::<auth::Auth>() else {
+            trace!("auth disabled");
+            return Self::ANONYMOUS;
+        };
+        let Some(user_id) = auth.user_id_from_session(session_id) else {
+            trace!("invalid session");
+            return Self::ANONYMOUS;
+        };
+        let Some(user) = auth.get_user(&user_id) else {
+            trace!("unknown user");
+            return Self::ANONYMOUS;
+        };
         Self::load(user, &auth)
     }
     fn get_attributes(map: &HashMap<AttributeId, ByteCode>) -> Option<AuthAttributes> {

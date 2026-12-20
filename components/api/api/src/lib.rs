@@ -57,13 +57,13 @@ struct RequestHandler {
 }
 impl base::Component for Api {
     const ID: &'static str = "api";
-    type Config = Config;
+    type Config = utilities::config::Frontend<Config>;
     type ConfigError = !;
 
     fn new(config: Self::Config, _handle: Handle) -> Result<Self, Self::ConfigError> {
         Ok(Self {
-            filters: Arc::new(RwLock::new(config.filter)),
-            base_route: Arc::new(RwLock::new(config.path)),
+            filters: Arc::new(RwLock::new(config.frontend.filter)),
+            base_route: Arc::new(RwLock::new(config.frontend.path)),
         })
     }
 
@@ -79,8 +79,8 @@ impl base::Component for Api {
     }
 
     fn reconfigure(&mut self, config: Self::Config) -> Result<(), Self::ConfigError> {
-        *self.base_route.write() = config.path;
-        *self.filters.write() = config.filter;
+        *self.base_route.write() = config.frontend.path;
+        *self.filters.write() = config.frontend.filter;
         Ok(())
     }
 }
@@ -196,26 +196,7 @@ mod handles {
         ok!("Welcome to the API!")
     }
 
-    // #[cfg(not(feature = "auth"))]
-    // #[expect(clippy::unused_async, reason="the alternative version is async.")]
-    // pub async fn current(request: Request, state: &Handle, filters: &Arc<RwLock<ApiFilter>>) -> (u16, String) {
-    //     let filters = filters.read();
-    //     ok!(api_types::States(state.all_elements()
-    //         .into_iter()
-    //         .filter(|(id, _)| filters.elements.allows(id))
-    //         .map(|(id, state)| {
-    //             (id, api_types::State(state.attribute_value_map()
-    //                 .into_iter()
-    //                 .filter(|(id, _)| filters.attributes.allows(&**id))
-    //                 .map(|(id, val)| (id, (*val).clone()))
-    //                 .collect())
-    //             )
-    //         })
-    //         .collect::<HashMap<_, _>>()
-    //     ))
-    // }
 
-    // #[cfg(feature = "auth")]
     #[cfg_attr(not(feature="auth"), expect(clippy::unused_async, reason="with auth this becomes async."))]
     pub async fn current(request: Request, handle: &Handle, filters: &Arc<RwLock<ApiFilter>>) -> (u16, String) {
         #[cfg(not(feature = "auth"))]
@@ -226,7 +207,10 @@ mod handles {
         use crate::auth::User;
         #[cfg(feature = "auth")]
         let user = match Json::from_request(request, &()).await {
-            Ok(Json(api_types::auth::Authentication { session_id })) => User::load_from_session(&session_id, handle),
+            Ok(Json(api_types::auth::Authentication { session_id })) => {
+                trace!("received authenticated `/current` request.");
+                User::load_from_session(&session_id, handle)
+            },
             Err(e) => {
                 trace!("invalid JSON: {e}");
                 User::ANONYMOUS
@@ -238,13 +222,13 @@ mod handles {
         let elem_filter = |(id, _): &(Box<str>, Arc<base::Element>)| filters.elements.allows(id);
         #[cfg(feature = "auth")]
         let elem_filter = |(id, _): &(Box<str>, Arc<base::Element>)| filters.elements.allows(id) ||
-            user.filter.elements.allows(id);
+            user.allows_element(id);
 
         #[cfg(not(feature = "auth"))]
         let attr_filter = |(id, _): &(Box<str>, Arc<ByteCode>)| filters.attributes.allows(&**id);
         #[cfg(feature = "auth")]
         let attr_filter = |(id, _): &(Box<str>, Arc<ByteCode>)| filters.attributes.allows(&**id) ||
-            user.filter.elements.allows(&**id);
+                user.allows_attribute(id);
 
         ok!(api_types::States(handle.all_elements()
             .into_iter()

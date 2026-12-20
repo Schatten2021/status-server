@@ -172,6 +172,9 @@ impl base::NotificationProvider for NotificationProvider {
         tokio::spawn(async move {
             let lock = sockets.read().await;
             for socket in &*lock {
+                if !socket.connected.load(Ordering::Relaxed) {
+                    continue;
+                }
                 #[cfg_attr(not(feature = "auth"), expect(unused_mut, reason="this mut is needed with the `auth` feature."))]
                 let mut allowed = allowed;
                 #[cfg(feature = "auth")]

@@ -71,14 +71,6 @@ impl base::Component for Auth {
         Ok(())
     }
 }
-macro_rules! tri {
-    ($val:expr) => {
-        match $val {
-            Some(v) => v,
-            None => return Ok(None),
-        }
-    };
-}
 impl Auth {
     fn generate_session_id() -> SessionId {
         use rand::distr::Alphanumeric;
@@ -98,8 +90,16 @@ impl Auth {
                      username: &str,
                      password: &str
     ) -> Result<Option<SessionId>, LoginError> {
-        let (user_id, user) = tri!(self.users.get_key_value(username));
-        if !user.password.verify(password)? { return Ok(None) }
+        trace!("trying to log user in");
+        let Some((user_id, user)) = self.users.get_key_value(username) else {
+            trace!("unknown user");
+            return Ok(None);
+        };
+        if !user.password.verify(password)? {
+            trace!("invalid password");
+            return Ok(None); 
+        }
+        trace!("valid password");
         let mut session_lock = self.sessions.write();
         // ensure that no two session ids overlap.
         let mut session_id = Self::generate_session_id();

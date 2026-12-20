@@ -15,6 +15,9 @@
 #![cfg_attr(not(debug_assertions), deny(clippy::undocumented_unsafe_blocks))]
 #![cfg_attr(debug_assertions, warn(clippy::undocumented_unsafe_blocks))]
 
+#[macro_use]
+extern crate tracing;
+
 mod type_defs;
 mod config;
 mod component;

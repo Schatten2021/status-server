@@ -1,3 +1,4 @@
+use std::rc::Rc;
 use yew::{function_component, Properties, Html, html};
 use crate::state::OnlineState;
 
@@ -5,10 +6,10 @@ use crate::state::OnlineState;
 pub struct Props {
     pub element: crate::state::Element,
 }
-// This feels very hacky. Why did I do this...
 impl PartialEq for Props {
-    fn eq(&self, _other: &Self) -> bool {
-        self.element.write().update()
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.element, &other.element) &&
+            self.element.write().update()
     }
 }
 

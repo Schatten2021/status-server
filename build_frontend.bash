@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -e
 if [[ $1 == "--release" || $1 == "release" ]]; then
     cargo build -p status-server-frontend-implementation --target wasm32-unknown-unknown --release
