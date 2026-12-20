@@ -38,9 +38,15 @@ pub fn start(config_file: PathBuf, host: &str, port: u16) {
             component!(if "website-status": website::WebsiteStatus);
             component!(if "auth": auth::Auth);
 
+            let compression_layer = tower_http::compression::CompressionLayer::new()
+                .gzip(true)
+                .br(true)
+                .deflate(true)
+                .zstd(true);
             let router = axum::Router::new()
                 .route("/", any::<_, (), _>(server.clone()))
-                .route("/{*any}", any::<_, (), _>(server.clone()));
+                .route("/{*any}", any::<_, (), _>(server.clone()))
+                .layer(compression_layer);
             let listener = tokio::net::TcpListener::bind((host, port)).await.unwrap();
             info!("listening on http://{}:{}", host, port);
             axum::serve(listener, router).await.unwrap();

@@ -45,6 +45,7 @@ tracing-subscriber = { version = "0.3", features = ["parking_lot", "tracing-log"
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros"] }
 base.workspace = true
 axum.workspace = true
+tower-http = { version = "0.7", features = ["compression-full"] }
 clap = { version = "4.6", features = ["derive"] }
 toml.workspace = true
 argon2 = { workspace = true, optional = true }
