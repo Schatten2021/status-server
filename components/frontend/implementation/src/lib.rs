@@ -16,6 +16,8 @@
 
 mod global;
 mod state;
+mod element_display;
+mod attribute_display;
 
 #[macro_use]
 extern crate tracing;

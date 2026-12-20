@@ -1,5 +1,5 @@
 use futures_util::stream::SplitSink;
-use futures_util::{SinkExt, StreamExt};
+use futures_util::SinkExt;
 use gloo_net::websocket::futures::WebSocket;
 use gloo_net::websocket::Message;
 use crate::state::AppState;
@@ -43,24 +43,29 @@ impl yew::Component for Global {
                         link.send_message(GlobalMessage::WsOpened(upstream));
                     });
                 }
-
-                let id = session_id.into_boxed_str();
-                self.state.session_id = Some(id);
-                return false;
+                false
             }
             GlobalMessage::OverwriteState(data) => {
                 self.state.overwrite(data);
+                true
             }
             GlobalMessage::WsMessage(msg) => {
                 self.state.handle(msg);
+                true
             }
-            GlobalMessage::WsOpened(sink) => self.upstream_socket = Some(sink),
+            GlobalMessage::WsOpened(sink) => {
+                self.upstream_socket = Some(sink);
+                false
+            },
         }
-        true
     }
 
-    fn view(&self, ctx: &Context<Self>) -> Html {
-        html!{}
+    fn view(&self, _ctx: &Context<Self>) -> Html {
+        debug!("rerendering global view");
+        let html = self.state.data.read().values()
+            .map(|elem| html!{ <crate::element_display::ElementDisplay element={elem.clone()} /> })
+            .collect::<Html>();
+        html
     }
 }
 async fn initiate(link: Scope<Global>) {
@@ -92,7 +97,7 @@ async fn start_listening(link: Scope<Global>) {
         (location.host().unwrap_or_default(), location.protocol().unwrap_or_default().starts_with("https"))
     };
     let url = format!("{}://{host}/api/ws", if secure { "wss" } else { "ws" });
-    let mut websocket = gloo_net::websocket::futures::WebSocket::open(&url)
+    let websocket = gloo_net::websocket::futures::WebSocket::open(&url)
         .expect("unable to open websocket");
     let (sink, mut stream) = websocket.split();
     link.send_message(GlobalMessage::WsOpened(sink));

@@ -26,4 +26,6 @@ tracing = { workspace = true, features = ["release_max_level_info"] }
 tracing-wasm = "0.2"
 tracing-log = "0.2"
 jiff.workspace = true
+parking_lot.workspace = true
+serde.workspace = true
 
