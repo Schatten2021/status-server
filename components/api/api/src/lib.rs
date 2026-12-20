@@ -91,7 +91,6 @@ impl base::RequestHandler for RequestHandler {
         let route_lock = self.route.read();
         let prefix = route_lock.trim_matches('/');
         if !path.starts_with(prefix) {
-            trace!("not a request to the API");
             return false;
         }
         path = &path[prefix.len()..];

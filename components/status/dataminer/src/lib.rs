@@ -115,6 +115,7 @@ impl base::RequestHandler for RequestHandle {
         if let Err(e) = ServerExt::set_attribute(&self.handle, &id, LAST_SEEN_ATTR_ID, jiff::Timestamp::now()) {
             error!("error serializing timestamp for data-miner: {e}");
         }
+        trace!("received request from data-miner: {id}");
         self.handle.set_status(&id, Status::Online);
 
         let timeouts = self.timeouts.read().await;
@@ -122,13 +123,16 @@ impl base::RequestHandler for RequestHandle {
             let mut channel = timeout_channel.lock().await;
             let (sender, receiver) = tokio::sync::oneshot::channel::<()>();
             if let Some(old) = channel.replace(sender) {
+                trace!("notifying old timeout task of ping");
                 let _ = old.send(()); // notify previous timeout task of timeout.
             }
             if let Some(timeout) = self.get_timeout(&id) {
                 let handle = self.handle.clone();
                 tokio::spawn(async move {
+                    trace!("waiting for timeout");
                     if tokio::time::timeout(timeout, receiver).await.is_err() {
                         handle.set_status(&id, Status::Offline);
+                        debug!("dataminer timed out");
                     }
                 });
             }
@@ -140,8 +144,10 @@ impl base::RequestHandler for RequestHandle {
                 self.timeouts.write().await
                     .insert(id.clone(), Mutex::new(Some(sender)));
                 tokio::spawn(async move {
+                    trace!("waiting for timeout");
                     if tokio::time::timeout(timeout, receiver).await.is_err() {
                         handle.set_status(&id, Status::Offline);
+                        debug!("dataminer timed out");
                     }
                 });
             }

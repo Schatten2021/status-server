@@ -241,9 +241,9 @@ checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
 name = "bytecode"
-version = "0.4.4"
+version = "0.4.5"
 source = "sparse+https://kellnr.fms.nrw/api/v1/crates/"
-checksum = "72ee96249174cb4cecfa23152778a1e9fc258222de57f7046a8d821f8161d239"
+checksum = "5d54a8dfd0e7414b544cd9be1d5b88d766910b50207ccbed85e1e6ca2196d933"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -1440,9 +1440,9 @@ dependencies = [
 
 [[package]]
 name = "libc"
-version = "0.2.191"
+version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "libsqlite3-sys"
@@ -2607,6 +2607,8 @@ dependencies = [
  "futures-util",
  "gloo-net 0.8.0",
  "jiff",
+ "parking_lot 0.13.0",
+ "serde",
  "serde_json",
  "status-server-api-types",
  "tracing",
@@ -2660,6 +2662,7 @@ dependencies = [
  "status-server-core",
  "status-server-utils",
  "toml",
+ "tracing",
 ]
 
 [[package]]

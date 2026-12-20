@@ -16,10 +16,12 @@
 #![cfg_attr(not(debug_assertions), deny(clippy::undocumented_unsafe_blocks))]
 #![cfg_attr(debug_assertions, warn(clippy::undocumented_unsafe_blocks))]
 
+#[macro_use]
+extern crate tracing;
 
 use std::collections::HashMap;
 use bytecode::ByteCode;
-use base::Handle;
+use base::{Handle, InitHandle};
 
 /// Very simple component allowing the configuration of names for elements.
 ///
@@ -43,6 +45,13 @@ impl base::Component for Names {
 
     fn new(config: Self::Config, handle: Handle) -> Result<Self, Self::ConfigError> {
         Ok(Self { config, handle })
+    }
+    fn init(&mut self, _init_handle: InitHandle, _handle: Handle) -> Result<(), Self::InitializationError> {
+        for (elem, name) in &self.config {
+            self.handle.set_attribute(elem, "name", ByteCode::String(name.to_string()));
+        }
+        debug!("set names");
+        Ok(())
     }
 
     type InitializationError = !;
