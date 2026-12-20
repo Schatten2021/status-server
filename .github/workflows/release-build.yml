@@ -27,8 +27,8 @@ jobs:
             # ensure that there are no issues with the code
             - name: Clippy check
               run: |
-                mkdir -p static/wasm
-                touch static/wasm/frontend.js static/wasm/frontend_bg.wasm
+                mkdir components/frontend/static/wasm
+                touch components/frontend/static/wasm/frontend.js components/frontend/static/wasm/frontend_bg.wasm
                 python clippy_check_all.py
             - name: Tests
               run: cargo test --workspace --all-features

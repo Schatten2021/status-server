@@ -18,8 +18,8 @@ jobs:
 
       - name: Add neccessary files
         run: |
-          mkdir -p static/wasm
-          touch static/wasm/frontend.js static/wasm/frontend_bg.wasm
+          mkdir components/frontend/static/wasm
+          touch components/frontend/static/wasm/frontend.js components/frontend/static/wasm/frontend_bg.wasm
 
       - name: Run clippy on workspace
         run: python clippy_check_all.py
