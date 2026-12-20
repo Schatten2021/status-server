@@ -35,8 +35,14 @@ def run_clippy_check(*args) -> bool:
         encoding="utf-8",
         capture_output=True,
     )
+    # if True:
+    #     print(process.args)
+    #     print(process.stdout, file=sys.stdout)
+    #     print(process.stderr, file=sys.stderr)
+
     if process.returncode != 0:
         _success = False
+        print(process.args)
         print(process.stdout, file=sys.stdout)
         print(process.stderr, file=sys.stderr)
         return False
@@ -44,8 +50,7 @@ def run_clippy_check(*args) -> bool:
 
 def check_set(i: int) -> bool:
     feature_arg = ",".join(combinations[i])
-    run_clippy_check("--features", feature_arg)
-    # print(f"({(i + 1) / total * 100:.2f}%)running `cargo clippy --features {feature_arg} --color=always -- -D warnings`")
+    return run_clippy_check("--features", feature_arg)
 
 def check_range(thread_idx: i, idx: range):
     for i in idx:
@@ -56,10 +61,12 @@ def check_range(thread_idx: i, idx: range):
 if __name__ == '__main__':
     total = len(combinations)
     threads = []
+    # THREAD_COUNT = 1
     THREAD_COUNT = multiprocessing.cpu_count()
     for i in range(THREAD_COUNT):
         range_start = int(total / THREAD_COUNT * i)
         range_end = int(total / THREAD_COUNT * (i + 1))
+        # print(f"range: {range_start}..{range_end}")
         threads.append(threading.Thread(target=check_range, args=(i, range(range_start, range_end),)))
         threads[i].start()
     # for i in range(len(combinations)):
@@ -69,9 +76,9 @@ if __name__ == '__main__':
         thread.join()
         arg = ",".join(combinations[i])
         if results[i]:
-            print(f"Thread {i} ({(i + 1) / total * 100}%) finished successfully.")
+            print(f"Thread {i} ({(i + 1) / THREAD_COUNT * 100:.2f}%) finished successfully.")
         else:
-            print(f"\x1B[1;31mFAILED: Thread {i} ({(i + 1) / total * 100}%) finished ({arg}).\x1B[0m")
+            print(f"\x1B[1;31mFAILED: Thread {i} ({(i + 1) / THREAD_COUNT * 100:.2f}%) failed.\x1B[0m")
 
     run_clippy_check("-p", "status-server-frontend-implementation", "--target", "wasm32-unknown-unknown")
     if not _success:
