@@ -2601,6 +2601,7 @@ dependencies = [
  "status-server-core",
  "status-server-utils",
  "thiserror 2.0.21",
+ "tokio",
  "tracing",
  "utils 0.6.2",
 ]

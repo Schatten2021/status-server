@@ -6,6 +6,7 @@ use bytecode::ByteCode;
 use rand::distr::SampleString;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use jiff::civil::time;
 use parking_lot::RwLock;
 
 /// Auth component for the status server.
@@ -14,7 +15,7 @@ pub struct Auth {
     users: HashMap<UserId, Arc<User>>,
     roles: HashMap<RoleId, Arc<Role>>,
     timeout_duration: jiff::SignedDuration,
-    sessions: RwLock<HashMap<SessionId, UserId>>,
+    sessions: RwLock<HashMap<SessionId, (UserId, jiff::Timestamp)>>,
 }
 /// represents a user from the status server.
 #[derive(Clone, Debug, Default)]
@@ -45,7 +46,14 @@ impl base::Component for Auth {
     type Config = Config;
     type ConfigError = !;
 
-    fn new(Config { user, role, session_duration } : Self::Config, _handle: Handle) -> Result<Self, Self::ConfigError> {
+    fn new(Config { user, role, session_duration } : Self::Config, handle: Handle) -> Result<Self, Self::ConfigError> {
+        std::thread::spawn(move || {
+            loop {
+                std::thread::sleep(std::time::Duration::from_hours(1));
+                let Some(this) = handle.get_component::<Self>() else { return; };
+                this.remove_expired_sessions();
+            }
+        });
         Ok(Self {
             users: user.into_iter()
                 .map(Into::into)
@@ -72,6 +80,10 @@ impl base::Component for Auth {
     }
 }
 impl Auth {
+    fn remove_expired_sessions(&self) {
+        let now = jiff::Timestamp::now();
+        self.sessions.write().retain(|_, (_, ts)| now - *ts <= self.timeout_duration);
+    }
     fn generate_session_id() -> SessionId {
         use rand::distr::Alphanumeric;
         const SESSION_ID_LEN: usize = 256;
@@ -97,7 +109,7 @@ impl Auth {
         };
         if !user.password.verify(password)? {
             trace!("invalid password");
-            return Ok(None); 
+            return Ok(None);
         }
         trace!("valid password");
         let mut session_lock = self.sessions.write();
@@ -106,7 +118,7 @@ impl Auth {
         while session_lock.contains_key(&session_id) {
             session_id = Self::generate_session_id();
         }
-        session_lock.insert(session_id.clone(), user_id.clone());
+        session_lock.insert(session_id.clone(), (user_id.clone(), jiff::Timestamp::now()));
         Ok(Some(session_id))
     }
     /// Returns the [`UserId`] belonging to the user that owns this session.
@@ -117,7 +129,13 @@ impl Auth {
     ///
     /// returns: Option<Arc<str, Global>>
     pub fn user_id_from_session(&self, session_id: &str) -> Option<UserId> {
-        self.sessions.read().get(session_id).cloned()
+        let (user_id, timestamp) = self.sessions.read().get(session_id)?.clone();
+        if (jiff::Timestamp::now() - timestamp) > self.timeout_duration {
+            self.sessions.write().remove(session_id);
+            None
+        } else {
+            Some(user_id.clone())
+        }
     }
     /// returns a reference to the user based on their ID.
     pub fn get_user(&self, user: &str) -> Option<&Arc<User>> {

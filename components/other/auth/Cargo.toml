@@ -19,3 +19,4 @@ thiserror.workspace = true
 argon2.workspace = true
 rand.workspace = true
 parking_lot.workspace = true
+tokio.workspace = true
