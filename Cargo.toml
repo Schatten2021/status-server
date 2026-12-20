@@ -9,26 +9,23 @@ publish = ["kellnr"]
 
 [features]
 # api/web "notifications"
-api = ["default-components/api"]
-websockets = ["default-components/websockets"]
-frontend = ["api", "websockets", "default-components/frontend"]
+api = ["dep:api", "websockets?/api"]
+websockets = ["dep:websockets"]
+frontend = ["api", "websockets", "dep:frontend"]
 # notifications
-ntfy-notifications = ["default-components/ntfy-notifications"]
-email-notifications = ["default-components/email-notifications"]
+ntfy-notifications = ["dep:ntfy"]
+email-notifications = ["dep:email"]
 # status providers
-dataminer-status = ["default-components/dataminer-status"]
-minecraft-status = ["default-components/minecraft-status"]
-website-status = ["default-components/website-status"]
+dataminer-status = ["dep:dataminer"]
+minecraft-status = ["dep:minecraft"]
+website-status = ["dep:website"]
 # other
-names = ["default-components/names"]
+names = ["dep:names"]
 # historization
-history = ["default-components/history"]
-history-fs-json-backend = ["history", "default-components/history-fs-json-backend"]
-history-sqlite-backend = ["history", "default-components/history-sqlite-backend"]
+history = ["dep:history", "api?/history"]
 
 # auth
-auth = ["default-components/auth", "dep:argon2"]
-auth-config-backend = ["auth", "default-components/auth-config-backend"]
+auth = ["dep:auth", "dep:argon2", "api?/auth", "websockets?/auth"]
 
 # helper features
 all-status = ["dataminer-status", "minecraft-status", "website-status"]
@@ -36,46 +33,107 @@ all-notifications = [
     "api", "websockets", "frontend",
     "email-notifications", "ntfy-notifications"
 ]
-all-other = ["names", "history"]
-all-history-backends = ["history-fs-json-backend", "history-sqlite-backend"]
-all-auth-backends = ["auth-config-backend"]
-all = ["all-status", "all-notifications", "all-other", "all-history-backends", "all-auth-backends"]
+all-other = ["names", "history", "auth"]
+all = ["all-status", "all-notifications", "all-other"]
 
-default = ["all-status", "all-notifications", "all-other", "history-sqlite-backend", "all-auth-backends"]
+default = ["all-status", "all-notifications", "all-other"]
 
 
 [dependencies]
 tracing = { workspace = true, features = ["release_max_level_info"]}
 tracing-subscriber = { version = "0.3", features = ["parking_lot", "tracing-log"] }
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros"] }
-server.workspace = true
+base.workspace = true
 axum.workspace = true
-default-components.workspace = true
+tower-http = { version = "0.7", features = ["compression-full"] }
 clap = { version = "4.6", features = ["derive"] }
 toml.workspace = true
 argon2 = { workspace = true, optional = true }
+
+# components
+minecraft = { workspace = true, optional = true }
+website = { workspace = true, optional = true }
+dataminer = { workspace = true, optional = true }
+
+email = { workspace = true, optional = true }
+websockets = { workspace = true, optional = true }
+ntfy = { workspace = true, optional = true }
+
+names = { workspace = true, optional = true }
+history = { workspace = true, optional = true }
+auth = { workspace = true, optional = true }
+
+api = { workspace = true, optional = true }
+frontend = { workspace = true, optional = true }
 
 
 #
 # WORKSPACE
 #
 [workspace]
-members = ["api-types","default-components", "frontend","server"]
+members = [
+#    "api-types",
+    "components/api/api",
+    "components/api/api-types",
+    "components/notifications/email",
+    "components/notifications/ntfy",
+    "components/notifications/websockets",
+    "components/other/auth",
+    "components/frontend/component",
+    "components/other/history",
+    "components/other/names",
+    "components/status/dataminer",
+    "components/status/minecraft",
+    "components/status/website",
+#    "default-components",
+#    "frontend",
+#    "server",
+    "status-server-core",
+    "status-server-utils"
+, "components/frontend/implementation"]
 resolver = "3"
 
 [workspace.dependencies]
-utils = { version = "0.5", registry = "kellnr", features = ["never"] }
-default-components = { path = "default-components" }
-api-types = { path = "api-types" }
-tracing = "0.1"
+# core building blocks
 axum = "0.8"
-tokio = { version = "1.53", features = ["signal"] }
+tokio = { version = "1", features = ["signal"] }
 serde = { version = "1", features = ["derive"] }
-parking_lot = "0.12"
-chrono = "0.4"
-toml = "1.1"
-server = { path = "server" }
+parking_lot = "0.13"
+toml = "1.2"
+bytecode = { version = "0.4", registry = "kellnr", features = ["serde"] }
+# core utility crates
+tracing = "0.1"
 async-trait = "0.1"
-bytecode = { version = "0.3", registry = "kellnr" }
 thiserror = "2"
+
+# for components
+base = { version = "4.0.0", path = "status-server-core", package = "status-server-core", registry = "kellnr" }
+utilities = { version = "1.0.0", path = "status-server-utils", package = "status-server-utils", registry = "kellnr" }
+reqwest = "0.13"
+strfmt = "0.2"
+url = "2"
+serde_json = "1"
+futures-util = "0.3"
+rand = "0.10"
+rusqlite = "0.44"
+utils = { version = "0.6", registry = "kellnr" }
 argon2 = "0.6"
+jiff = { version = "1", features = ["serde"] }
+
+api-types = { version = "4.0.0", path = "components/api/api-types", package = "status-server-api-types", registry = "kellnr" }
+
+# components
+website = { version = "1.0.0", path = "components/status/website", package = "status-server-website-status-component", registry = "kellnr" }
+minecraft = { version = "1.0.0", path = "components/status/minecraft", package = "status-server-minecraft-status-component", registry = "kellnr" }
+dataminer = { version = "1.0.0", path = "components/status/dataminer", package = "status-server-dataminer-status-component", registry = "kellnr" }
+
+email = { version = "1.0.0", path = "components/notifications/email", package = "status-server-email-notification-component", registry = "kellnr" }
+ntfy = { version = "1.0.0", path = "components/notifications/ntfy", package = "status-server-ntfy-notification-component", registry = "kellnr" }
+websockets = { version = "1.0.0", path = "components/notifications/websockets", package = "status-server-websockets-component", registry = "kellnr" }
+
+names = { version = "1.0.0", path = "components/other/names", package = "status-server-names-component", registry = "kellnr" }
+auth = { version = "1.0.0", path = "components/other/auth", package = "status-server-auth-component", registry = "kellnr" }
+history = { version = "1.0.0", path = "components/other/history", package = "status-server-history-component", registry = "kellnr" }
+
+api = { version = "4.0.0", path = "components/api/api", package = "status-server-api-component", registry = "kellnr" }
+frontend = { version = "1.0.0", path = "components/frontend/component", package = "status-server-frontend-component", registry = "kellnr" }

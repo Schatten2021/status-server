@@ -1,13 +1,13 @@
 Minecraft configuration
 -----------------------
-Minecraft currently only supports java via the `minecraft-java` config value.
+Minecraft currently only supports java via the `minecraft.java` config value.
 
 `minecraft.java` is a map of server-id -> server-config
 
-| field    | type                                                                                                  | description                                                    |
-|----------|-------------------------------------------------------------------------------------------------------|----------------------------------------------------------------|
-| url      | string                                                                                                | The url to which to connect to.                                |
-| port     | u16                                                                                                   | The port to which to connect to.                               |
+| field | type | description |
+|-|-|-|
+| url | String | The url to which to connect to. |
+| port | u16 | The port to which to connect to. |
 | interval | [Duration]([Duration](https://kellnr.fms.nrw/docs/utils/0.5.2/doc/utils/duration_parsing/index.html)) | The interval in which to ping the server to update the status. |
 
 

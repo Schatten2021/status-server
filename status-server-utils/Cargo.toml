@@ -1,0 +1,16 @@
+[package]
+name = "status-server-utils"
+version = "1.0.0"
+edition = "2024"
+
+[features]
+test-macros = []
+default-times = ["dep:jiff"]
+
+[dependencies]
+serde.workspace = true
+base.workspace = true
+bytecode.workspace = true
+toml.workspace = true
+thiserror.workspace = true
+jiff = { workspace = true, optional = true }

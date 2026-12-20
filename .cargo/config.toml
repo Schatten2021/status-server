@@ -1,3 +1,6 @@
 [registries.kellnr]
 index = "sparse+https://kellnr.fms.nrw/api/v1/crates/"
 credential-provider = ["cargo:token"]
+
+[target.wasm32-unknown-unknown]
+rustflags = ["--cfg", "getrandom_backend=\"wasm_js\""]

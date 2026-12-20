@@ -1,0 +1,29 @@
+[package]
+name = "status-server-api-component"
+version = "4.0.0"
+edition = "2024"
+
+[features]
+auth = ["dep:auth"]
+history = ["dep:history"]
+
+[dev-dependencies]
+toml.workspace = true
+utilities = { workspace = true, features = ["test-macros"] }
+
+[dependencies]
+base.workspace = true
+serde.workspace = true
+utilities.workspace = true
+tracing.workspace = true
+
+parking_lot.workspace = true
+async-trait.workspace = true
+axum.workspace = true
+api-types.workspace = true
+serde_json.workspace = true
+bytecode.workspace = true
+
+# integrations
+auth = { workspace = true, optional = true }
+history = { workspace = true, optional = true }
