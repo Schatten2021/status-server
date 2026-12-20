@@ -146,13 +146,15 @@ impl State {
             to_remove = HashSet::new();
             for type_id in current_run {
                 let Some((_component, info)) = lock.remove_by_type_id(&type_id) else { continue; };
-                to_remove.extend(info.into_inner().required_by);
+                let info = info.into_inner();
+                info!("removed component {}", info.id);
+                to_remove.extend(info.required_by);
                 removed.insert(type_id);
             }
         }
         drop(lock);
-        self.request_handles.write().retain(|(_handle, component)| removed.contains(component));
-        self.notification_provider.write().retain(|(_, id)| removed.contains(id));
+        self.request_handles.write().retain(|(_handle, component)| !removed.contains(component));
+        self.notification_provider.write().retain(|(_, id)| !removed.contains(id));
     }
 }
 impl State {
