@@ -147,15 +147,13 @@ impl base::NotificationProvider for NotificationProvider {
 
         let sockets = self.sockets.clone();
         let filter = self.filter.clone();
-        let allowed = filter.read().allows(&notification);
+        let mut allowed = filter.read().allows(&notification);
 
         #[cfg(feature = "api")]
         if let Some(api) = self.handle.get_component::<api::Api>() {
             let filter = api.get_filters();
-            if !filter.elements.allows(&notification.element_id) ||
-                !filter.attributes.allows(&*notification.attribute_id) {
-                return;
-            }
+            allowed &= !filter.elements.allows(&notification.element_id) ||
+                !filter.attributes.allows(&*notification.attribute_id);
         }
 
         let notif = Message::from(notification.clone());
@@ -249,6 +247,7 @@ async fn handle_downstream(socket: Arc<Socket>, mut receiver: futures_util::stre
                     #[cfg(feature = "auth")]
                     UpstreamMessage::Login(session_id) => {
                         let user = auth::WebsocketUser::load(&session_id, &handle);
+                        debug!("api-user logged in: {user:?}");
                         *socket.user.write() = user;
                     },
                     #[cfg(not(any(feature="auth")))]

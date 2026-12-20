@@ -4,6 +4,7 @@ use serde::Deserialize;
 use auth::AttributeId;
 use utilities::filter::Filter;
 
+#[derive(Clone, Debug)]
 pub struct WebsocketUser {
     #[cfg(feature = "api")]
     pub api_user: api::User,
