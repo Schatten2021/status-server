@@ -17,8 +17,8 @@ jobs:
 
       - name: Add neccessary files
         run: |
-          mkdir -p components/frontend/static/wasm
-          touch components/frontend/static/wasm/frontend.js static/wasm/frontend_bg.wasm
+          mkdir components/frontend/static/wasm
+          touch components/frontend/static/wasm/frontend.js components/frontend/static/wasm/frontend_bg.wasm
 
       - name: Run cargo test on workspace
         run: cargo test --workspace --lib --all-features
