@@ -6,7 +6,6 @@ use bytecode::ByteCode;
 use rand::distr::SampleString;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use jiff::civil::time;
 use parking_lot::RwLock;
 
 /// Auth component for the status server.
