@@ -1,14 +1,18 @@
 use std::path::PathBuf;
+#[allow(unused_imports, reason="when no features are enabled, this import is unused.")]
 use toml::macros::Deserialize;
+#[allow(unused_imports, reason="when no features are enabled, this import is unused.")]
 use base::{Component, Config};
 
 pub fn check(path_: &PathBuf) -> Result<(), ()> {
     let path = path_.to_string_lossy();
     let content = std::fs::read_to_string(path_)
         .map_err(|e| error!("couldn't read file `{path}` due to: {e}"))?;
+    #[allow(unused_variables, reason="when no features are enabled, this variable goes unused.")]
     let toml: Config = toml::from_str(&content)
         .map_err(|e| error!("`{path}` contains invalid TOML: {e}"))?;
 
+    #[allow(unused_mut, reason="when no features are enabled, this variable becomes mutable.")]
     let mut ok = true;
     macro_rules! component {
         (if $feature:literal: $crate_:ident::$component:ident) => {

@@ -29,11 +29,9 @@ jobs:
               run: |
                 mkdir -p static/wasm
                 touch static/wasm/frontend.js static/wasm/frontend_bg.wasm
-                cargo clippy --workspace --all-targets -- -D warnings
-                cargo clippy --workspace --all-targets --all-features -- -D warnings -A deprecated
-                cargo test --workspace --all-features
+                python clippy_check_all.py
             - name: Tests
-              run: cargo test --workspace
+              run: cargo test --workspace --all-features
 
             # wasm-bindgen setup
             - name: Install wasm-bindgen-cli

@@ -93,7 +93,7 @@ impl AttributeData {
 }
 impl Hash for AttributeData {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        self.data.hash(state)
+        self.data.hash(state);
     }
 }
 pub type Attribute = Rc<RwLock<AttributeData>>;
@@ -111,6 +111,7 @@ impl Debug for ElementData {
             .field("online", &self.online)
             .field("name", &self.name)
             .field("attributes", &MapDebug(&self.attributes))
+            .field("hash", &self.hash)
             .finish()
     }
 }

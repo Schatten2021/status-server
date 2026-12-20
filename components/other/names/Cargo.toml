@@ -10,7 +10,6 @@ utilities = { workspace = true, features = ["test-macros"] }
 [dependencies]
 base.workspace = true
 serde.workspace = true
-utilities.workspace = true
 tracing.workspace = true
 
 bytecode.workspace = true

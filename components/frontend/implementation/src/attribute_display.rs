@@ -13,7 +13,7 @@ pub struct Props {
 }
 impl PartialEq for Props {
     fn eq(&self, other: &Self) -> bool {
-        self.id == other.id && 
+        self.id == other.id &&
             Rc::ptr_eq(&self.value, &other.value) &&
             self.value.write().update()
     }
@@ -28,9 +28,7 @@ fn render(props: &Props) -> Html {
         ("minecraft.favicon", ByteCode::String(content)) => html!{
             <img src={content.clone()}/>
         },
-        ("minecraft.last_seen", v) |
-        ("website.last_seen", v) |
-        ("miner.last_seen", v) => {
+        ("minecraft.last_seen" | "website.last_seen" | "miner.last_seen", v) => {
             let timestamp = match Timestamp::deserialize(v) {
                 Ok(v) => v,
                 Err(e) => {
