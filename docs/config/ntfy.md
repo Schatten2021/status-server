@@ -2,9 +2,9 @@ NTFY configuration
 ------------------
 NTFY is configured via a list of different targets.
 
-Each target has the same structure as the JSON request (see [ntfy docs](https://docs.ntfy.sh/publish/#publish-as-json); NOTE: actions aren't supported).
+Each target has the same structure as the JSON request (see [NTFY docs](https://docs.ntfy.sh/publish/#publish-as-json); NOTE: Some newer features (e.g. actions) aren't supported. see the struct's definition).
 
-In addition to the ntfy json fields:
+In addition to the NTFY json fields:
 
 
 | field      | type                | description                                                  |
@@ -17,7 +17,6 @@ Additionally, `title` and `message` are formatted strings with the following arg
 
 | arg            | description                                                                                    |
 |----------------|------------------------------------------------------------------------------------------------|
-| component_id   | id of the component that triggered the Notification                                            |
 | element        | name of the element (if set), otherwise the element_id.                                        |
 | element_id     | id of the element that was changed                                                             |
 | reason_short   | short version of the reason (meant for titles/etc.)                                            |
